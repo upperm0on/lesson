@@ -9,6 +9,7 @@ import { renderLibrary } from './views/library.js';
 import { renderGlossary } from './views/glossary.js';
 import { renderProposal } from './views/proposal.js';
 import { openSettings } from './ui/settings.js';
+import { queueTours, stopTour, replayTours } from './ui/tour.js';
 
 applyTheme();
 document.title = `${CONFIG.app.name} — ${CONFIG.app.course}`;
@@ -33,6 +34,7 @@ app.innerHTML = `
       </div>
       <div class="rail-foot">
         <button class="link-btn" id="settingsBtn">Live data & settings</button>
+        <button class="link-btn" id="tourBtn">Take the tour</button>
       </div>
     </aside>
     <div class="scrim" id="scrim"></div>
@@ -62,6 +64,7 @@ function renderRail() {
 store.sub(renderRail);
 
 document.getElementById('settingsBtn').addEventListener('click', openSettings);
+document.getElementById('tourBtn').addEventListener('click', () => { setDrawer(false); replayTours(); });
 
 // ── mobile drawer
 const rail = document.getElementById('rail');
@@ -86,10 +89,11 @@ document.addEventListener('mouseover', (e) => {
 });
 
 // ── router
-let cleanup = null;
+let cleanup = null, routeN = 0;
 const view = document.getElementById('view');
 function route() {
   cleanup?.(); cleanup = null;
+  stopTour();
   setDrawer(false);
   const [, page, a, b] = (location.hash || '#/').split('/');
   view.className = '';
@@ -101,6 +105,13 @@ function route() {
   renderRail();
   view.focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: 'instant' });
+  // first-visit walkthrough: one short tour per kind of screen
+  const stage = view.querySelector('.lesson')?.dataset.stage;
+  const tours = page === 'm' ? ['lesson', stage === 'play' && 'play', stage === 'name' && 'name']
+    : page === 'capstone' || page === 'proposal' ? ['capstone']
+    : !page || page === '' ? ['home'] : [];
+  const n = ++routeN;
+  setTimeout(() => { if (n === routeN) queueTours(tours); }, 500);
 }
 window.addEventListener('hashchange', route);
 route();
