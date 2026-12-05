@@ -22,7 +22,7 @@ export const CONFIG = {
   // The five-beat rhythm every module follows.
   stages: [
     { id: 'picture', label: 'Picture it', hint: 'The idea, in plain words' },
-    { id: 'play',    label: 'Play',       hint: 'Poke the model until it clicks' },
+    { id: 'play',    label: 'Try it',     hint: 'Change something and watch what happens' },
     { id: 'name',    label: 'Name it',    hint: 'The grown-up words' },
     { id: 'check',   label: 'Check',      hint: 'Prove it to yourself' },
     { id: 'deeper',  label: 'Go deeper',  hint: 'Classic + live sources' },

@@ -1,0 +1,32 @@
+# DWDM: the teaching plan
+
+This is the plan each module is built from (see the `/lesson` skill: *teach like a teacher, not a template*).
+Read it before changing a module. If a lab or picture no longer matches its row, fix the plan first.
+
+**Medium rule.** 2D is the default. 3D is used only when the idea has three real dimensions. Sorting or routing tasks are check questions, not labs.
+**Evidence rule.** Each picture point and each Name-it paragraph shows something real: a credited photo, or a drawing built from basic shapes.
+
+| # | Module | After it, the student can… | Misconception they arrive with | Real-world evidence | Lab medium & why | What the lab lets them change → notice |
+|---|---|---|---|---|---|---|
+| 1 | Why a data warehouse? | explain why big questions don't run on the till's database | "a database is a database; just run the report on it" | photo: a shop's till / POS; a data-centre row; drawing: till → nightly copy → warehouse; drawing: price overwritten vs kept | **2D** simulation (queue over time) | run the manager's report **on the till** vs **on the warehouse** → the queue explodes and the report is missing history; change a price → the till forgets the old one, the warehouse keeps it |
+| 2 | ETL | design the cleaning steps a load needs | "copying data is just copy-paste" | photo: piles of paper forms / receipts; drawing: three sources disagreeing about one customer; drawing: Extract → Transform → Load vs ELT | **2D** tables (data is rows) | switch transform steps on → see exactly which dirty cells each step fixes; load → count dirty rows left |
+| 3 | Star schema | split a receipt into facts and dimensions, at a stated grain | "put everything in one big table" or "normalise everything" | photo: a printed shop receipt; drawing: star; drawing: snowflake; drawing: grain = one line on the receipt | **2D** schema diagram (a schema is a drawing) | send each receipt column to a table → the star assembles; switch to snowflake → product splits into category |
+| 4 | Data cube & OLAP | answer a business question with roll-up, drill-down, slice, dice, pivot | "a cube is a special database you buy" | photo: Rubik's cube; drawing: slice vs dice; drawing: roll-up as a hierarchy; real chart: World Bank value added | **3D** (region × time × sector really is 3 axes) | move through the cube with OLAP operations → see the same numbers regroup |
+| 5 | Fast warehouses | choose row vs column storage and when to precompute | "faster = bigger computer" | photo: library card catalogue (an index); photo: hard disk platter; drawing: row layout vs column layout | **2D** grid of disk pages (pages are flat) | pick a layout and a query → count pages read; compress; add a materialised view |
+| 6 | Lakes & lakehouses | say what each medallion layer holds and why | "a data lake is just a bigger warehouse" | photo: Lake Volta (a lake holds everything raw); photo: gold refining (bronze → gold); drawing: bronze/silver/gold tables | **2D** three tables side by side | press Refine → watch rows get deduplicated, typed, aggregated; click a gold number → trace it back to raw events (lineage) |
+| 7 | Preprocessing (KDD) | prepare data so a distance-based method can see the real groups | "the algorithm will figure it out" | photo: a messy spreadsheet / paper register; drawing: KDD steps; drawing: why income swamps age on raw scales | **3D** (three customer features = three axes) | apply missing-value fix, noise removal, scaling, outlier handling → k-means' groups snap to the real ones |
+| 8 | Association rules | compute support, confidence, lift and know why Apriori prunes | "bought together = one causes the other" | photo: a market basket / supermarket shelves; drawing: support/confidence/lift as counting baskets; drawing: the itemset lattice with a pruned branch | **2D** lattice (a Hasse diagram is a textbook 2D figure) | raise min support → whole branches go grey; pick a rule → see its three numbers computed from the baskets |
+| 9 | Decision trees | grow a tree, read it, and spot overfitting | "a deeper tree is always better" | photo: a loan officer / bank hall; drawing: flowchart of yes/no questions; drawing: train vs test accuracy by depth | **2D** scatter (two features) + tree | make a split → the plane is cut by a line, and the tree grows a node; grow deeper → train goes up, test goes down |
+| 10 | Evaluating classifiers | read a confusion matrix and pick a threshold | "99% accuracy means a good fraud model" | photo: airport security (block vs let through); drawing: confusion matrix; drawing: precision vs recall | **2D** histogram + threshold line | drag the threshold → see TP/FP/FN/TN and precision/recall move against each other |
+| 11 | Clustering | run k-means, know when DBSCAN is needed | "clusters are always round blobs" | photo: market stalls sorted by produce; drawing: k-means steps; drawing: rings that k-means cuts wrong | **2D** scatter | step k-means → centres move; switch to rings → k-means fails, DBSCAN's radius fixes it |
+| 12 | Outliers | name the anomaly types and isolate an odd point | "outlier = very big number" | photo: a mobile money kiosk; drawing: point/contextual/collective; drawing: few cuts vs many cuts | **2D** scatter (hour × amount: the contextual fraud is only visible as a *combination* of two axes) | click a point → random cuts until it is alone, counted; compare z-score (misses the 3 a.m. transfer) with Isolation Forest |
+| 13 | Privacy & ethics | generalise a table to k-anonymity with ℓ-diversity | "removing names makes data anonymous" | photo: a hospital records room / crowd; drawing: the linkage attack (two tables joined on ZIP+birth date+sex); drawing: a homogeneous group leaks the secret | **2D** table grouped into crowds | generalise age / place / gender → rows merge into crowds; the attacker's match count grows, detail drops |
+
+## What moved out of labs
+
+- Module 1's "Till or warehouse?" routing game is now **check questions**. Routing teaches recall, so it belongs in Check.
+- Module 6's "which layer serves this request?" routing is now **check questions** too.
+
+## Settings for stories
+
+Vary them: a Kumasi provision shop (1), three friends' football score sheets, with a cocoa buyer's depots in the photos (2), a Tamale pharmacy receipt (3), World Bank regions (4), the University of Ghana library (5), a MoMo operator's event stream (6), a gym in Osu (7), Makola market baskets (8), a credit union in Ho (9), MoMo fraud desk (10), Kejetia traders (11), a night-time transfer (12), a Cape Coast hospital (13).

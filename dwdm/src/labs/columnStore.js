@@ -1,133 +1,140 @@
-// Lab 5 — row store vs column store: which disk pages does each query touch?
-import { createStage, THREE, col, ease } from '../core/stage3d.js';
-import { esc } from '../ui/format.js';
+// Lab 5 — Rows vs columns on disk (2D). The same 72 values are packed into six disk pages,
+// either row by row or column by column. Run a query and count the pages it has to read.
+import { createSvgStage, ease } from '../core/stage2d.js';
+import { esc, fmt } from '../ui/format.js';
 
 const COL_COLORS = ['muted', 'part-listen', 'part-think', 'part-find', 'part-share', 'part-test'];
-const REGION_COLORS = { Ashanti: 'part-listen', 'Greater Accra': 'part-think', Northern: 'part-find', Volta: 'part-share' };
+const PRODUCTS = ['Rice', 'Milo', 'Sugar', 'Bread'];
+
+/** Pure: which pages and how many values a query reads. */
+export function cost(D, st, q) {
+  const N = D.regions.length, C = D.cols.length;
+  const needCols = q.cols === 'all' ? D.cols.map((_, i) => i) : q.cols.map((c) => D.cols.indexOf(c));
+  const needRows = q.rows === 'all' ? D.regions.map((_, i) => i) : q.rows;
+  if (q.id === 'agg' && st.mv) return { pages: new Set(['mv']), values: 8 };
+  const pages = new Set();
+  for (let r = 0; r < N; r++) for (let c = 0; c < C; c++) if (needRows.includes(r) && needCols.includes(c)) pages.add(st.layout === 'row' ? Math.floor(r / 2) : c);
+  const runs = D.regions.filter((v, i) => i === 0 || D.regions[i - 1] !== v).length;
+  const perPage = (p) => (st.layout === 'col' && st.compress && D.cols[p] === 'Region' ? runs : 12);
+  return { pages, values: [...pages].reduce((s, p) => s + perPage(p), 0) };
+}
 
 export function mount({ canvas, controls }, ctx) {
-  const { cols, regions, queries } = ctx.data;
-  const N = regions.length, C = cols.length, PAGE = 12;
-  const amounts = regions.map((_, i) => 40 + ((i * 37) % 90));
-  const S = createStage(canvas, { camera: [0, 9, 12], target: [0, 0, 0.8], minDistance: 7 });
-  S.ground(50, -0.1);
+  const D = ctx.data;
+  const { cols, regions, queries } = D;
+  const N = regions.length, C = cols.length;
+  const S = createSvgStage(canvas, { width: 800, height: 560 });
+  const col = (t) => S.color(t);
+  const value = (r, c) => [String(1001 + r), `Apr ${3 + Math.floor(r / 4)}`, regions[r], PRODUCTS[r % 4], String(1 + (r % 4)), `GH₵ ${40 + ((r * 37) % 90)}`][c];
+  const PW = 120, PX = (p) => 15 + p * 130, PY = 70, LH = 25;
 
-  // pages (trays)
-  const trayGeo = new THREE.BoxGeometry(2.35, 0.12, 2.2);
+  const pageG = S.group(), valG = S.group(), mvG = S.group();
   const pages = Array.from({ length: 6 }, (_, p) => {
-    const m = new THREE.Mesh(trayGeo, new THREE.MeshStandardMaterial({ color: col('line'), roughness: 0.8, emissive: col('hot'), emissiveIntensity: 0 }));
-    m.position.set((p - 2.5) * 2.65, 0, 0); m.receiveShadow = true; S.scene.add(m);
-    const l = S.label('', 'tagline'); l.position.set(0, -0.05, 1.35); m.add(l);
-    return { m, l };
+    const g = S.el('g', {}, pageG);
+    const rect = S.el('rect', { x: PX(p), y: PY, width: PW, height: 12 * LH + 40, rx: 10, style: `fill:${col('surface')};stroke:${col('line')};stroke-width:1.5` }, g);
+    const title = S.el('text', { x: PX(p) + PW / 2, y: PY + 22, 'text-anchor': 'middle', style: 'font-size:12px;font-weight:600', text: '' }, g);
+    const badge = S.el('text', { x: PX(p) + PW / 2, y: PY - 10, 'text-anchor': 'middle', style: `font-size:12px;font-weight:600;fill:${col('hot')};opacity:0`, text: 'READ' }, g);
+    return { rect, title, badge };
   });
-  const mv = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 1.6), new THREE.MeshStandardMaterial({ color: col('line'), emissive: col('hot'), emissiveIntensity: 0 }));
-  mv.position.set(0, 0, 3.6); mv.visible = false; S.scene.add(mv);
-  const mvl = S.label('<b>Materialised view</b><small>amount by region</small>', 'pill'); mvl.position.set(0, 0.2, 4.7); mvl.visible = false; S.scene.add(mvl);
-  const mvBlocks = [];
-  ['Ashanti', 'Greater Accra', 'Northern', 'Volta'].forEach((r, i) => [0, 1].forEach((j) => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.3, 0.3), S.mat(j ? 'part-test' : REGION_COLORS[r]));
-    b.position.set((i - 1.5) * 0.55, 0.22, 3.4 + j * 0.45); b.visible = false; S.scene.add(b); mvBlocks.push(b);
-  }));
+  S.el('text', { x: 400, y: 30, 'text-anchor': 'middle', style: `font-size:13px;fill:${col('muted')}`, text: 'Disk pages: each holds 12 values. Reading a page costs the same however many of its values you need.' }, S.svg);
 
-  // value blocks
-  const blocks = [];
+  // one node per value; it slides between pages when the layout changes
+  const vals = [];
   for (let r = 0; r < N; r++) for (let c = 0; c < C; c++) {
-    const colour = cols[c] === 'Region' ? REGION_COLORS[regions[r]] : COL_COLORS[c];
-    const h = cols[c] === 'Amount' ? 0.15 + amounts[r] / 200 : 0.24;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.3, h, 0.3), S.mat(colour)); m.castShadow = true;
-    m.userData = { r, c, h }; S.scene.add(m); blocks.push(m);
+    const g = S.el('g', {}, valG);
+    S.el('rect', { x: 0, y: -15, width: PW - 16, height: 21, rx: 4, style: `fill:${col(COL_COLORS[c])};fill-opacity:.16` }, g);
+    S.el('rect', { x: 0, y: -15, width: 4, height: 21, rx: 2, style: `fill:${col(COL_COLORS[c])}` }, g);
+    S.el('text', { x: 10, y: 0, style: `font-size:11px;fill:${col('ink-2')}`, text: value(r, c) }, g);
+    vals.push({ r, c, g, x: 0, y: 0, o: 1 });
   }
-  const runBadges = [];
+  const runLabels = S.group();
 
   const st = { layout: 'row', compress: false, mv: false };
-  const runs = new Set();
-  function target(b) {
-    const { r, c, h } = b.userData;
-    if (st.layout === 'row') {
-      const idx = r * C + c, p = Math.floor(idx / PAGE), k = idx % PAGE;
-      const rr = Math.floor(k / C), cc = k % C;
-      return { p, pos: new THREE.Vector3((cc - 2.5) * 0.36, 0.06 + h / 2, (rr - 0.5) * 0.8), s: 1 };
-    }
-    let k = r;
-    if (st.compress && cols[c] === 'Region') {
-      const firsts = regions.map((v, i) => (i === 0 || regions[i - 1] !== v ? i : -1)).filter((i) => i >= 0);
-      const head = firsts.filter((i) => i <= r).at(-1);
+  const target = (v) => {
+    if (st.layout === 'row') { const p = Math.floor(v.r / 2), k = (v.r % 2) * C + v.c; return { x: PX(p) + 8, y: PY + 50 + k * LH, o: 1 }; }
+    let k = v.r;
+    if (st.compress && cols[v.c] === 'Region') {
+      const firsts = regions.map((x, i) => (i === 0 || regions[i - 1] !== x ? i : -1)).filter((i) => i >= 0);
+      const head = firsts.filter((i) => i <= v.r).at(-1);
       k = firsts.indexOf(head);
-      if (head !== r) return { p: c, pos: new THREE.Vector3(((k % 3) - 1) * 0.62, 0.06 + h / 2, (Math.floor(k / 3) - 1.5) * 0.5), s: 0.001 };
+      return { x: PX(v.c) + 8, y: PY + 50 + k * LH, o: head === v.r ? 1 : 0 };
     }
-    return { p: c, pos: new THREE.Vector3(((k % 3) - 1) * 0.62, 0.06 + h / 2, (Math.floor(k / 3) - 1.5) * 0.5), s: 1 };
-  }
-  function layout() {
-    runBadges.forEach((l) => { l.element.remove(); l.parent?.remove(l); }); runBadges.length = 0;
-    blocks.forEach((b) => {
-      const t = target(b); const page = pages[t.p].m;
-      const to = page.position.clone().add(t.pos), from = b.position.clone(), s0 = b.scale.x;
-      b.userData.page = t.p;
-      S.tween(650, (k) => { b.position.lerpVectors(from, to, k); b.scale.setScalar(s0 + (t.s - s0) * k); }, ease.inOut);
-    });
-    pages.forEach(({ l }, p) => { l.element.innerHTML = st.layout === 'row' ? `page ${p + 1} · rows ${p * 2 + 1}–${p * 2 + 2}` : `page ${p + 1} · <b>${esc(cols[p])}</b>`; });
+    return { x: PX(v.c) + 8, y: PY + 50 + k * LH, o: 1 };
+  };
+  let busy = false;
+  const layout = async () => {
+    busy = true;
+    S.clear(runLabels);
+    pages.forEach((pg, p) => { pg.title.textContent = st.layout === 'row' ? `page ${p + 1}: rows ${p * 2 + 1}–${p * 2 + 2}` : `page ${p + 1}: ${cols[p]}`; });
+    const from = vals.map((v) => ({ x: v.x, y: v.y, o: v.o })), to = vals.map(target);
+    await S.tween(700, (k) => vals.forEach((v, i) => {
+      v.x = from[i].x + (to[i].x - from[i].x) * k; v.y = from[i].y + (to[i].y - from[i].y) * k; v.o = from[i].o + (to[i].o - from[i].o) * k;
+      v.g.setAttribute('transform', `translate(${v.x},${v.y})`); v.g.style.opacity = v.o;
+    }), ease.inOut);
     if (st.layout === 'col' && st.compress) {
-      const ri = cols.indexOf('Region');
-      const firsts = regions.map((v, i) => (i === 0 || regions[i - 1] !== v ? i : -1)).filter((i) => i >= 0);
-      firsts.forEach((f, k) => {
-        const len = regions.slice(f).findIndex((v) => v !== regions[f]); const n = len < 0 ? regions.length - f : len;
-        const l = S.label(`×${n}`, 'cellv'); l.position.set(((k % 3) - 1) * 0.62, 0.45, (Math.floor(k / 3) - 1.5) * 0.5); pages[ri].m.add(l); runBadges.push(l);
-      });
+      const p = cols.indexOf('Region');
+      const firsts = regions.map((x, i) => (i === 0 || regions[i - 1] !== x ? i : -1)).filter((i) => i >= 0);
+      firsts.forEach((f, k) => { let n = 0; for (let i = f; i < N && regions[i] === regions[f]; i++) n++; S.el('text', { x: PX(p) + PW - 10, y: PY + 50 + k * LH, 'text-anchor': 'end', style: `font-size:11px;font-weight:600;fill:${col('part-think')}`, text: `×${n}` }, runLabels); });
     }
-    mv.visible = mvl.visible = st.mv; mvBlocks.forEach((b) => { b.visible = st.mv; });
-    light(new Set(), false);
-  }
-  function light(set, useMv) {
-    pages.forEach(({ m }, p) => { const on = set.has(p); m.material.emissiveIntensity = on ? 0.55 : 0; S.tween(250, (k) => { m.position.y = on ? 0.25 * k : m.position.y * (1 - k); }); });
-    mv.material.emissiveIntensity = useMv ? 0.55 : 0;
-  }
+    drawMv(); light(null);
+    busy = false;
+  };
+  const drawMv = () => {
+    S.clear(mvG);
+    if (!st.mv) return;
+    const totals = {}; regions.forEach((r, i) => { totals[r] = (totals[r] || 0) + 40 + ((i * 37) % 90); });
+    const y0 = PY + 12 * LH + 60;
+    S.el('rect', { x: 250, y: y0, width: 300, height: 96, rx: 10, style: `fill:${col('bg-2')};stroke:${col('part-test')};stroke-width:1.5`, 'data-mv': '1' }, mvG);
+    S.el('text', { x: 262, y: y0 + 20, style: 'font-size:12px;font-weight:600', text: 'Materialised view: total amount by region' }, mvG);
+    Object.entries(totals).forEach(([r, t], i) => S.el('text', { x: 262 + (i % 2) * 140, y: y0 + 46 + Math.floor(i / 2) * 22, style: `font-size:12px;fill:${col('ink-2')}`, text: `${r}: GH₵ ${t}` }, mvG));
+  };
+  const light = (set) => {
+    pages.forEach((pg, p) => {
+      const on = set && set.has(p);
+      pg.rect.style.stroke = col(on ? 'hot' : 'line'); pg.rect.style.strokeWidth = on ? 3 : 1.5; pg.badge.style.opacity = on ? 1 : 0;
+      pg.rect.style.fill = set && !on ? col('bg-2') : col('surface');
+    });
+    const mvRect = mvG.querySelector('[data-mv]'); if (mvRect) mvRect.style.strokeWidth = set && set.has('mv') ? 4 : 1.5;
+  };
 
   controls.innerHTML = `
     <div class="ctl-group"><span class="slot-l">Storage layout</span><div class="toggle-row">
       <button class="chip-opt" data-l="row">Row store</button><button class="chip-opt" data-l="col">Column store</button></div></div>
-    <div class="ctl-group"><span class="slot-l">Extras</span><div class="toggle-row">
-      <button class="chip-opt" id="cmp">Compress (run-length)</button><button class="chip-opt" id="mvb">Materialised view</button></div></div>
     <div class="ctl-group"><span class="slot-l">Run a query</span>
       ${queries.map((q) => `<button class="btn chip" data-q="${q.id}"><b>${esc(q.label)}</b></button>`).join('')}</div>
     <div class="stats"><div class="stat"><span>Pages read</span><b id="pg">–</b></div><div class="stat"><span>Values read</span><b id="vr">–</b></div></div>
     <table class="mini" id="score"><tr><th></th><th>Row store</th><th>Column store</th></tr>${queries.map((q) => `<tr><th>${esc(q.label)}</th><td data-cell="${q.id}-row">·</td><td data-cell="${q.id}-col">·</td></tr>`).join('')}</table>
-    <div class="readout" id="read">Pick a layout and run a query.</div>`;
+    <div class="ctl-group" id="extras" hidden><span class="slot-l">Now speed it up further</span><div class="toggle-row">
+      <button class="chip-opt" id="cmp">Compress Region (run-length)</button><button class="chip-opt" id="mvb">Add a materialised view</button></div></div>
+    <div class="readout" id="read">This is a <b>row store</b>: each page holds two whole sales. Run a query.</div>`;
   const $ = (s) => controls.querySelector(s);
-  function sync() {
+  const runs = new Set();
+  const sync = () => {
     controls.querySelectorAll('[data-l]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.l === st.layout)));
     $('#cmp').setAttribute('aria-pressed', String(st.compress)); $('#cmp').disabled = st.layout !== 'col';
     $('#mvb').setAttribute('aria-pressed', String(st.mv));
-  }
-  controls.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => { st.layout = b.dataset.l; if (st.layout === 'row') st.compress = false; sync(); layout(); }));
-  $('#cmp').addEventListener('click', () => { st.compress = !st.compress; if (st.compress) runs.add('compress'); sync(); layout(); goal(); });
-  $('#mvb').addEventListener('click', () => { st.mv = !st.mv; sync(); layout(); });
+    $('#extras').hidden = !['agg-row', 'agg-col', 'one-row', 'one-col'].every((k) => runs.has(k));
+  };
+  controls.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => { if (busy) return; st.layout = b.dataset.l; if (st.layout === 'row') st.compress = false; sync(); layout(); $('#read').innerHTML = st.layout === 'row' ? 'Row store: each page holds two whole sales.' : 'Column store: each page holds one column for all twelve sales. Same values, new arrangement.'; }));
+  $('#cmp').addEventListener('click', () => { if (busy) return; st.compress = !st.compress; if (st.compress) runs.add('compress'); sync(); layout(); $('#read').innerHTML = fmt(st.compress ? 'The Region column is sorted, so **Ashanti ×4, Greater Accra ×4, Northern ×2, Volta ×2** fits in 4 entries instead of 12.' : 'Compression off.'); goal(); });
+  $('#mvb').addEventListener('click', () => { if (busy) return; st.mv = !st.mv; sync(); drawMv(); light(null); $('#read').innerHTML = fmt(st.mv ? 'A summary table, refreshed every night. Run **Total amount by region** again.' : 'View removed.'); });
 
   controls.querySelectorAll('[data-q]').forEach((b) => b.addEventListener('click', () => {
+    if (busy) return;
     const q = queries.find((x) => x.id === b.dataset.q);
-    const needCols = q.cols === 'all' ? cols.map((_, i) => i) : q.cols.map((c) => cols.indexOf(c));
-    const needRows = q.rows === 'all' ? regions.map((_, i) => i) : q.rows;
-    let pagesRead = new Set(), values = 0, useMv = false;
-    if (q.id === 'agg' && st.mv) { useMv = true; values = 8; }
-    else {
-      for (const bl of blocks) { const { r, c } = bl.userData; if (needRows.includes(r) && needCols.includes(c)) pagesRead.add(bl.userData.page); }
-      // reading a page means reading every (stored) value on it
-      values = blocks.filter((bl) => pagesRead.has(bl.userData.page) && target(bl).s > 0.5).length;
-    }
-    light(pagesRead, useMv);
-    const pg = useMv ? 1 : pagesRead.size;
-    $('#pg').textContent = pg; $('#vr').textContent = values;
-    if (!useMv) { const cell = $(`[data-cell="${q.id}-${st.layout}"]`); cell.textContent = `${pg} pages`; runs.add(`${q.id}-${st.layout}`); }
-    else runs.add('mv');
-    const why = useMv ? 'The answer was cooked in advance: one tiny page, 8 values.'
-      : st.layout === 'row' ? (q.id === 'agg' ? 'Every page holds whole rows, so you read all columns of all rows — even Order, Date, Product and Qty you don’t need.' : 'The whole order sits together on one page. Perfect for the till.')
-        : (q.id === 'agg' ? `Only the Region and Amount pages are read.${st.compress ? ' Region is compressed to 4 runs, so even fewer values.' : ''}` : 'One row is spread over every column page — you open all six to rebuild it.');
-    $('#read').innerHTML = `<code>${esc(q.sql)}</code><br>${why}`;
-    goal();
+    const res = cost(D, st, q);
+    light(res.pages);
+    const useMv = res.pages.has('mv');
+    $('#pg').textContent = res.pages.size; $('#vr').textContent = res.values;
+    if (!useMv) { $(`[data-cell="${q.id}-${st.layout}"]`).textContent = `${res.pages.size} page${res.pages.size > 1 ? 's' : ''}`; runs.add(`${q.id}-${st.layout}`); } else runs.add('mv');
+    const why = useMv ? 'Answered from the materialised view: **one small page, 8 values**. The big table was not touched.'
+      : st.layout === 'row' ? (q.id === 'agg' ? 'Every page holds whole rows, so **all 6 pages** are read, including Order, Date, Product and Qty that the query never uses.' : 'The whole order sits together on **one page**. This is why the till uses a row store.')
+        : (q.id === 'agg' ? `Only the **Region** and **Amount** pages are read.${st.compress ? ' And Region is compressed to 4 entries.' : ''}` : 'One sale is spread across **every column page**: all 6 must be opened to rebuild it.');
+    $('#read').innerHTML = `<code>${esc(q.sql)}</code><br>${fmt(why)}`;
+    sync(); goal();
   }));
   function goal() {
-    const need = ['agg-row', 'agg-col', 'one-row', 'one-col', 'compress', 'mv'];
-    const left = need.filter((n) => !runs.has(n));
-    if (!left.length) ctx.complete('Rows vs columns, compression and views explored');
+    if (['agg-row', 'agg-col', 'one-row', 'one-col', 'compress', 'mv'].every((n) => runs.has(n))) ctx.complete('Rows vs columns, compression and views explored');
   }
   sync(); layout();
   return S;

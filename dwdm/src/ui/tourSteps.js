@@ -28,12 +28,12 @@ export const TOURS = {
       text: 'This button opens Module 1. Next time, it takes you straight back to where you stopped.',
     },
     {
-      target: '#heroMap canvas', optional: true, title: 'The course in 3D',
-      text: 'Each sphere is a module. Drag to turn the map, and click a sphere to jump into that module.',
+      target: '#heroMap svg', optional: true, title: 'The route through the course',
+      text: 'One column per unit, one stop per module. Filled stops are done. Click any stop to jump into that module.',
     },
     {
       target: '.beats', title: 'Every module, five beats',
-      text: () => `${beats()}. First a story a 10-year-old would get, then a 3D lab to play with, then the real terms, three quick questions, and the sources.`,
+      text: () => `${beats()}. First a story a 10-year-old would get, then a lab where you change things and watch what happens, then the real terms, three quick questions, and the sources.`,
     },
     {
       target: '.part-block', title: 'Or open any module',
@@ -82,8 +82,8 @@ export const TOURS = {
 
   play: [
     {
-      target: '#labCanvas canvas', wait: 6000, optional: true, title: 'The 3D lab',
-      text: 'Drag to turn the model and scroll or pinch to zoom. When your cursor becomes a hand, you can click that object.',
+      target: '#labCanvas', wait: 6000, optional: true, title: 'The lab',
+      text: () => document.querySelector('.lab-3d') ? 'This one is in 3D because the idea has three dimensions. Drag to turn it, scroll or pinch to zoom, and click objects when the cursor becomes a hand.' : 'Change something with the controls and watch the picture respond. When your cursor becomes a hand, you can click that object.',
     },
     { target: '.lab-task', title: 'Your task', text: 'Start here. It says what to try in the lab.' },
     {

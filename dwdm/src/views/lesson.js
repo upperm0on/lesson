@@ -3,6 +3,7 @@ import { COURSE, MODULES, moduleById } from '../data/course.js';
 import { SOURCES } from '../data/sources.js';
 import { store } from '../core/state.js';
 import { esc, fmt } from '../ui/format.js';
+import { figure, para } from '../ui/figure.js';
 import { toast } from '../ui/toast.js';
 import { sourceCard, hydrateCites, mountLatest, era } from '../ui/live.js';
 import { loadLab } from '../labs/index.js';
@@ -66,31 +67,35 @@ export function renderLesson(el, id, stageId) {
 
 // ───────────────────────── 1. Picture it
 function picture(el, m) {
+  const P = m.picture;
   el.innerHTML = `
     <div class="picture">
       <p class="big-idea">${fmt(m.bigIdea)}</p>
-      <div class="story">
-        <span class="story-label">Imagine</span>
-        <p>${fmt(m.picture.story)}</p>
+      <div class="story ${P.fig ? 'has-fig' : ''}">
+        <div><span class="story-label">Imagine</span><p>${fmt(P.story)}</p></div>
+        ${figure(P.fig, 'side')}
       </div>
       <ol class="points">
-        ${m.picture.points.map((p, i) => `<li style="--i:${i}"><span class="pt-n">${i + 1}</span><div><h3>${fmt(p.h)}</h3><p>${fmt(p.t)}</p></div></li>`).join('')}
+        ${P.points.map((p, i) => `<li style="--i:${i}">${figure(p.fig, 'small')}<div class="pt-text"><span class="pt-n">${i + 1}</span><div><h3>${fmt(p.h)}</h3><p>${fmt(p.t)}</p></div></div></li>`).join('')}
       </ol>
-      <aside class="remember"><span>Remember</span><p>${fmt(m.picture.remember)}</p></aside>
+      ${(P.figs || []).length ? `<div class="fig-row">${P.figs.map((f) => figure(f, 'small')).join('')}</div>` : ''}
+      <aside class="remember"><span>Remember</span><p>${fmt(P.remember)}</p></aside>
     </div>`;
 }
 
-// ───────────────────────── 2. Play (3D lab)
+// ───────────────────────── 2. Try it (lab: 2d | 3d)
 function play(el, m, disposers) {
   const prog = store.mod(m.id);
+  const is3d = m.lab.medium === '3d';
   el.innerHTML = `
-    <div class="lab">
+    <div class="lab lab-${is3d ? '3d' : '2d'}">
       <div class="lab-canvas" id="labCanvas">
-        <div class="lab-loading"><span class="spinner"></span>Building the model…</div>
-        <div class="lab-hint">Drag to orbit · scroll or pinch to zoom</div>
+        <div class="lab-loading"><span class="spinner"></span>Setting up…</div>
+        ${is3d ? '<div class="lab-hint">Drag to orbit · scroll or pinch to zoom</div>' : ''}
       </div>
       <aside class="lab-panel">
         <p class="eyebrow">Lab · ${esc(m.lab.title)}</p>
+        ${m.lab.intro ? `<p class="lab-why">${fmt(m.lab.intro)}</p>` : ''}
         <p class="lab-task">${fmt(m.lab.task)}</p>
         <div class="goal ${prog.labDone ? 'is-done' : ''}" id="labGoal"><span class="goal-dot"></span><span><b>Goal</b> ${fmt(m.lab.goal)}</span></div>
         <div class="lab-controls" id="labControls"></div>
@@ -118,7 +123,7 @@ function play(el, m, disposers) {
     inst = lab.mount({ canvas, controls }, ctx);
   }).catch((e) => {
     console.error(e);
-    canvas.querySelector('.lab-loading').innerHTML = `3D could not start here (${esc(e.message)}). Try a browser with WebGL turned on.`;
+    canvas.querySelector('.lab-loading').innerHTML = is3d ? `3D could not start here (${esc(e.message)}). Try a browser with WebGL turned on.` : `The lab could not start (${esc(e.message)}).`;
   });
   return () => { alive = false; inst?.dispose?.(); };
 }
@@ -137,7 +142,7 @@ function name(el, m) {
       <dl class="terms words-${mode}">
         ${m.name.terms.map((t) => `<div class="term-card"><dt>${esc(t.term)}</dt><dd class="kid">${fmt(t.kid)}</dd><dd class="pro">${fmt(t.pro)}</dd></div>`).join('')}
       </dl>
-      <div class="prose">${m.name.body.map((p) => `<p>${fmt(p)}</p>`).join('')}</div>
+      <div class="prose">${m.name.body.map((p) => para(p)).join('')}</div>
       <aside class="takeaway"><span>Key takeaway</span><p>${fmt(m.name.takeaway)}</p></aside>
     </div>`;
   el.querySelectorAll('[data-words]').forEach((b) => b.addEventListener('click', () => {
@@ -173,6 +178,7 @@ function check(el, m) {
       <div class="quiz-progress">${m.check.map((qq, qi) => `<span class="${qi === i ? 'cur' : quiz[qi] === qq.answer ? 'ok' : quiz[qi] != null ? 'no' : ''}"></span>`).join('')}</div>
       <p class="eyebrow">Question ${i + 1} of ${m.check.length}</p>
       <h2 class="quiz-q">${fmt(q.q)}</h2>
+      ${figure(q.fig, 'wide')}
       <div class="options">${q.options.map((o, oi) => `<button class="option" data-oi="${oi}"><span class="opt-k">${'ABCD'[oi]}</span>${fmt(o)}</button>`).join('')}</div>
       <div class="feedback" id="fb" aria-live="polite"></div>
     </div>`;

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lessons — what I’m learning</title>
-  <meta name="description" content="Interactive 3D courses I’m learning, built lesson by lesson: research methods, data warehousing and data mining, and more.">
+  <meta name="description" content="Interactive courses I’m learning, built lesson by lesson: research methods, data warehousing and data mining, and more.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%2315151C%22/%3E%3Ctext x=%2232%22 y=%2244%22 font-family=%22Arial%22 font-weight=%22700%22 font-size=%2234%22 fill=%22%23fff%22 text-anchor=%22middle%22%3EL%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -85,7 +85,7 @@
     const courses = await Promise.all(LESSONS.map(load));
     const ok = courses.filter((c) => !c.error);
     const totalMods = ok.reduce((s, c) => s + c.MODULES.length, 0);
-    document.getElementById('meta').textContent = `${ok.length} course${ok.length === 1 ? '' : 's'} · ${totalMods} modules · ${totalMods} interactive 3D labs`;
+    document.getElementById('meta').textContent = `${ok.length} course${ok.length === 1 ? '' : 's'} · ${totalMods} modules · ${totalMods} interactive labs`;
     const colors = ['part-think', 'part-find', 'part-test', 'part-share', 'part-listen'];
     document.getElementById('grid').innerHTML = courses.map((c, i) => {
       if (c.error) return `<div class="card"><p class="err">Couldn’t load “${esc(c.path)}”.</p></div>`;

@@ -1,48 +1,52 @@
-// Lab 10 — threshold a fraud score; watch the confusion matrix, precision/recall and ROC move.
-import { createStage, THREE, col } from '../core/stage3d.js';
+// Lab 10 — threshold a fraud score (2D histograms). Drag the threshold line; watch the confusion
+// matrix, precision/recall and the ROC curve move.
+import { createSvgStage } from '../core/stage2d.js';
 import { rng, clamp } from '../core/rng.js';
 import { esc } from '../ui/format.js';
 
-const W = 12;   // width of the score axis in world units
 
 export function mount({ canvas, controls }, ctx) {
   const D = ctx.data;
   const R = rng(5);
   const legit = Array.from({ length: D.nLegit }, () => clamp(D.legit.mean + R.gauss() * D.legit.sd, 0, 0.999));
   const fraud = Array.from({ length: D.nFraud }, () => clamp(D.fraud.mean + R.gauss() * D.fraud.sd, 0, 0.999));
-  const S = createStage(canvas, { camera: [1.5, 8, 15], target: [1.5, 1.2, 0], minDistance: 7, fitAspect: 2.3 });
-  S.ground(40, -0.01);
-  const sx = (s) => s * W - W / 2;
-
+  const S = createSvgStage(canvas, { width: 800, height: 560 });
+  const col = (t) => S.color(t);
+  const X0 = 70, X1 = 770, sx = (v) => X0 + v * (X1 - X0);
   const hist = (arr) => { const h = Array(D.bins).fill(0); arr.forEach((s) => h[Math.min(D.bins - 1, Math.floor(s * D.bins))]++); return h; };
-  const bw = W / D.bins;
+  const bw = (X1 - X0) / D.bins;
+  const shade = S.group(), barsG = S.group(), ui = S.group();
   const bars = [];
-  [[hist(legit), 'accent', -0.8, 'legit'], [hist(fraud), 'hot', 0.8, 'fraud']].forEach(([h, c, z, kind]) => h.forEach((n, i) => {
-    if (!n) return;
-    const height = Math.sqrt(n) * 0.42;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.85, height, 1.2), new THREE.MeshStandardMaterial({ color: col(c), roughness: 0.5, transparent: true, opacity: 1 }));
-    m.position.set(sx((i + 0.5) / D.bins), height / 2, z); m.castShadow = true; S.scene.add(m);
-    bars.push({ m, lo: i / D.bins, kind });
-  }));
-  const lab = (html, p, cls = 'pill') => { const l = S.label(html, cls); l.position.set(...p); S.scene.add(l); return l; };
-  lab('<b>Honest</b><small>950 transfers</small>', [-W / 2 - 1.6, 0.3, -0.8]);
-  lab('<b>Fraud</b><small>50 transfers</small>', [-W / 2 - 1.6, 0.3, 0.8]);
-  lab('fraud score 0 → 1 · bar height ∝ √count', [0, 0, 2.2], 'tagline');
-
-  // threshold plane
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(4, 4.2), new THREE.MeshBasicMaterial({ color: col('ink'), transparent: true, opacity: 0.12, side: THREE.DoubleSide }));
-  plane.rotation.y = Math.PI / 2; plane.position.y = 2.1; S.scene.add(plane);
-  const blockLabel = lab('blocked →', [0, 4.4, 0], 'tagline');
-
-  // 3D confusion matrix
-  const cm = new THREE.Group(); cm.position.set(W / 2 + 2.6, 0, 0); S.scene.add(cm);
-  const cells = [['TP', 'good', -0.7, -0.7], ['FP', 'warn', 0.7, -0.7], ['FN', 'bad', -0.7, 0.7], ['TN', 'accent', 0.7, 0.7]].map(([n, c, x, z]) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1, 1.2), S.mat(c)); m.position.set(x, 0.5, z); m.castShadow = true; cm.add(m);
-    const l = S.label('', 'cellv'); l.position.set(0, 0.7, 0); m.add(l);
-    return { n, m, l };
+  // two panels, each with its own count axis: 950 honest vs 50 fraud would hide the fraud on one scale
+  [[hist(legit), 'part-share', 40, 200, `Honest transfers (${D.nLegit})`], [hist(fraud), 'part-test', 270, 130, `Fraud (${D.nFraud})`]].forEach(([h, c, top, ht, title]) => {
+    const max = Math.max(...h), base = top + ht;
+    S.el('text', { x: X0, y: top - 8, style: `font-size:13px;font-weight:600;fill:${col(c)}`, text: title }, ui);
+    S.el('line', { x1: X0, x2: X1, y1: base, y2: base, style: `stroke:${col('ink-2')};stroke-width:1.2` }, ui);
+    S.el('text', { x: X0 - 8, y: top + 10, 'text-anchor': 'end', style: `font-size:11px;fill:${col('muted')}`, text: String(max) }, ui);
+    S.el('text', { x: X0 - 8, y: base, 'text-anchor': 'end', style: `font-size:11px;fill:${col('muted')}`, text: '0' }, ui);
+    h.forEach((n, i) => { const bh = (n / max) * ht; const r = S.el('rect', { x: X0 + i * bw + 1, y: base - bh, width: bw - 2, height: bh, rx: 2, style: `fill:${col(c)}` }, barsG); bars.push({ r, lo: i / D.bins }); });
   });
-  const cml = S.label('<b>Confusion matrix</b>', 'pill'); cml.position.set(0, -0.1, 2); cm.add(cml);
-
+  [0, 0.25, 0.5, 0.75, 1].forEach((v) => S.el('text', { x: sx(v), y: 420, 'text-anchor': 'middle', style: `font-size:12px;fill:${col('muted')}`, text: v.toFixed(2) }, ui));
+  S.el('text', { x: (X0 + X1) / 2, y: 440, 'text-anchor': 'middle', style: 'font-size:13px;font-weight:600', text: 'fraud score from the model →' }, ui);
+  const blockZone = S.el('rect', { y: 24, height: 380, style: `fill:${col('hot')};fill-opacity:.07` }, shade);
+  const tLine = S.el('line', { y1: 20, y2: 406, style: `stroke:${col('ink')};stroke-width:3;cursor:ew-resize` }, ui);
+  const tHandle = S.el('circle', { cy: 20, r: 9, style: `fill:${col('ink')};cursor:ew-resize` }, ui);
+  const tText = S.el('text', { y: 14, style: `font-size:12px;font-weight:600;fill:${col('hot')}`, text: 'blocked →' }, ui);
+  // the four boxes, drawn big
+  const cells = [['TP', 'caught fraud', 'good'], ['FN', 'fraud let through', 'bad'], ['FP', 'honest blocked', 'warn'], ['TN', 'honest let through', 'part-share']].map(([n, l, c], i) => {
+    const x = X0 + i * 178;
+    S.el('rect', { x, y: 462, width: 166, height: 82, rx: 10, style: `fill:${col(c)};fill-opacity:.14;stroke:${col(c)};stroke-width:1.5` }, ui);
+    const v = S.el('text', { x: x + 14, y: 500, style: `font-size:24px;font-weight:600;fill:${col(c)}`, text: '' }, ui);
+    S.el('text', { x: x + 14, y: 526, style: `font-size:12px;fill:${col('ink-2')}`, text: `${n} · ${l}` }, ui);
+    return { n, v };
+  });
+  // drag the threshold on the plot itself
+  let drag = false;
+  const local = (e) => { const p = S.svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(S.svg.getScreenCTM().inverse()); };
+  const toScore = (e) => Math.min(1, Math.max(0, (local(e).x - X0) / (X1 - X0)));
+  S.on(S.svg, 'pointerdown', (e) => { if (local(e).y > 410) return; drag = true; $('#t').value = toScore(e).toFixed(2); update(); });
+  S.on(window, 'pointermove', (e) => { if (drag) { $('#t').value = toScore(e).toFixed(2); update(); } });
+  S.on(window, 'pointerup', () => { drag = false; });
   // ROC
   const thresholds = Array.from({ length: 101 }, (_, i) => i / 100);
   const rate = (arr, t) => arr.filter((s) => s >= t).length / arr.length;
@@ -67,10 +71,12 @@ export function mount({ canvas, controls }, ctx) {
     const TP = fraud.filter((s) => s >= t).length, FN = D.nFraud - TP, FP = legit.filter((s) => s >= t).length, TN = D.nLegit - FP;
     const acc = (TP + TN) / (D.nLegit + D.nFraud), pre = TP + FP ? TP / (TP + FP) : NaN, rec = TP / D.nFraud, f1 = pre + rec ? (2 * pre * rec) / (pre + rec) : NaN;
     $('#tO').textContent = t.toFixed(2);
-    plane.position.x = sx(t); blockLabel.position.x = sx(t) + 1.1;
-    bars.forEach(({ m, lo }) => { m.material.opacity = lo + 1e-9 >= t - 1 / D.bins / 2 ? 1 : 0.28; });
+    [tLine].forEach((l) => { l.setAttribute('x1', sx(t)); l.setAttribute('x2', sx(t)); }); tHandle.setAttribute('cx', sx(t));
+    tText.setAttribute('x', Math.min(sx(t) + 14, X1 - 70));
+    blockZone.setAttribute('x', sx(t)); blockZone.setAttribute('width', Math.max(0, X1 - sx(t)));
+    bars.forEach(({ r, lo }) => { r.style.fillOpacity = lo + 1e-9 >= t - 1 / D.bins / 2 ? 0.9 : 0.3; });
     const counts = { TP, FP, FN, TN };
-    cells.forEach(({ n, m, l }) => { const h = 0.08 + Math.sqrt(counts[n]) * 0.11; m.scale.y = h; m.position.y = h / 2; l.element.textContent = `${n} ${counts[n]}`; l.position.y = 0.6 / h + 0.1; });
+    cells.forEach(({ n, v }) => { v.textContent = counts[n]; });
     Object.entries({ tp: TP, fn: FN, fp: FP, tn: TN }).forEach(([k, v]) => { $(`#${k}`).textContent = v; });
     $('#acc').textContent = pct(acc); $('#pre').textContent = pct(pre); $('#rec').textContent = pct(rec); $('#f1').textContent = pct(f1);
     // ROC

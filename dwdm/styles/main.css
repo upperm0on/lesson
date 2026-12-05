@@ -583,3 +583,35 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .tour-card #tourText { color: var(--ink-2); font-size: var(--step--1); line-height: 1.55; }
 .tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .tour-foot .btn { padding: 7px 14px; font-size: var(--step--1); }
+
+/* figures: real photos + hand-drawn SVG illustrations (src/ui/figure.js) */
+.pt-text { display: flex; flex-direction: column; gap: 10px; }
+.story.has-fig { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: 24px; align-items: start; }
+.picture:has(.fig) { max-width: 960px; }
+.fig { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.fig img, .fig-svg { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); display: block; }
+.fig img { object-fit: cover; aspect-ratio: 4 / 3; }
+.fig-wide img { aspect-ratio: 16 / 9; }
+.fig-small img { aspect-ratio: 3 / 2; }
+.fig-svg { padding: 12px; }
+.fig-contain img { object-fit: contain; aspect-ratio: auto; max-height: 420px; padding: 8px; }
+.fig-svg svg { width: 100%; height: auto; display: block; }
+.fig figcaption { font-size: var(--step--1); color: var(--muted); line-height: 1.45; }
+.fig-credit { display: block; font-size: var(--step--2); color: var(--muted); margin-top: 2px; }
+.fig-credit a { color: inherit; }
+.fig-missing { padding: 16px; border: 1.5px dashed var(--hot); border-radius: var(--radius); color: var(--hot); }
+.fig-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 18px; }
+.fig-row > .fig-photo { max-width: 460px; }
+.prose .fig, .quiz .fig { max-width: 72ch; }
+.quiz .fig img { aspect-ratio: auto; max-height: 340px; object-fit: contain; }
+.lab-why { font-size: var(--step--1); color: var(--muted); line-height: 1.5; }
+
+/* 2D lab stage (src/core/stage2d.js) */
+.lab-2d .lab-canvas { background: var(--surface); }
+.stage2d { display: grid; place-items: center; padding: 12px; }
+.stage-svg { width: 100%; height: 100%; display: block; font-family: var(--font-body); }
+.stage-svg text { fill: var(--ink-2); font-size: 14px; }
+.stage-svg .pickable { cursor: pointer; }
+.stage-svg .pickable:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 860px) { .story.has-fig { grid-template-columns: 1fr; } }

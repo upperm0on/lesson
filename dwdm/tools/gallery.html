@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Figure gallery</title>
+<link rel="stylesheet" href="../styles/main.css">
+<style>body{padding:24px;background:var(--bg);opacity:1!important;animation:none!important} .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:20px} .g h3{font-size:13px;color:var(--muted);margin:0 0 6px} .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px} .wide{grid-column:span 2}</style>
+</head><body><h1 style="font-size:20px">Figure gallery <small id="n"></small></h1><div class="g" id="g"></div>
+<script type="module">
+import { applyTheme } from '../src/core/theme.js';
+import { DRAWINGS } from '../src/figures/index.js';
+import { FIGURES } from '../src/data/figures.js';
+import { figure } from '../src/ui/figure.js';
+applyTheme();
+if (new URLSearchParams(location.search).get('cols')) document.getElementById('g').style.gridTemplateColumns = `repeat(${new URLSearchParams(location.search).get('cols')}, 1fr)`;
+const g = document.getElementById('g');
+const only = new URLSearchParams(location.search).get('only');
+const used = new Set(Object.values(FIGURES).filter((f) => f.kind === 'svg').map((f) => f.draw));
+const ids = Object.keys(FIGURES).filter((id) => !only || id.startsWith(only));
+g.innerHTML = ids.map((id) => `<div class="card ${FIGURES[id].kind === 'svg' && /wide/.test(id) ? 'wide' : ''}"><h3>${id}</h3>${figure(id, 'wide')}</div>`).join('')
+  + Object.keys(DRAWINGS).filter((d) => !used.has(d) && (!only || only.split(',').some((o) => d.startsWith(o)))).map((d) => `<div class="card"><h3>drawing (unused): ${d}</h3><div class="fig-svg">${DRAWINGS[d]({})}</div></div>`).join('');
+document.getElementById('n').textContent = `${ids.length} figures`;
+</script></body></html>

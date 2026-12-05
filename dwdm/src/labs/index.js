@@ -1,8 +1,8 @@
-// Lazy lab registry: 3D code loads only when a Play stage opens.
+// Lazy lab registry: a lab's code (and three.js, for the two 3D labs) loads only when its Try-it stage opens.
 const REGISTRY = {
-  twoHouses: () => import('./twoHouses.js'),
-  etlPipeline: () => import('./etlPipeline.js'),
-  starSchema: () => import('./starSchema.js'),
+  tillRush: () => import('./tillRush.js'),
+  etlTables: () => import('./etlTables.js'),
+  starBuild: () => import('./starBuild.js'),
   olapCube: () => import('./olapCube.js'),
   columnStore: () => import('./columnStore.js'),
   medallion: () => import('./medallion.js'),

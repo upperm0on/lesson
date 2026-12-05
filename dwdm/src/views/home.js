@@ -32,7 +32,7 @@ export function renderHome(el) {
           ${started ? `<span class="progress-chip"><b>${Math.round(overall * 100)}%</b> of the course done</span>` : ''}
         </div>
       </div>
-      <div class="hero-map" id="heroMap" aria-label="3D map of the course. Click a sphere to open that module."></div>
+      <div class="hero-map" id="heroMap" aria-label="Map of the course"></div>
     </section>
 
     <section class="rhythm">
@@ -96,6 +96,6 @@ export function renderHome(el) {
 
   let map = null, alive = true;
   import('../labs/courseMap.js').then((mod) => { if (alive) map = mod.mount(el.querySelector('#heroMap'), { scores, current: resume.n - 1 }); })
-    .catch((e) => { console.warn('3D map unavailable', e); el.querySelector('.hero')?.classList.add('no-3d'); });
+    .catch((e) => { console.warn('course map unavailable', e); });
   return () => { alive = false; map?.dispose(); };
 }

@@ -1,16 +1,16 @@
-// Lab 11 — k-means (step by step) vs DBSCAN on blobs and rings.
-import { createStage, THREE, col } from '../core/stage3d.js';
+// Lab 11 — k-means (step by step) vs DBSCAN on blobs and rings, as a 2D scatter plot.
+import { createSvgStage, ease } from '../core/stage2d.js';
 import { rng } from '../core/rng.js';
 import { esc } from '../ui/format.js';
 
 const PALETTE = ['part-think', 'part-find', 'part-test', 'part-share', 'part-listen', 'hot'];
-const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
+const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
 
 export function makeSets({ blobs, rings }) {
   const R = rng(19);
-  const centres = [[-3, 1.4, -1.5], [2.6, 2.6, -1], [0, 1.2, 2.8]];
-  const B = centres.flatMap((c, g) => Array.from({ length: blobs.n }, () => ({ p: c.map((v, i) => v + R.gauss() * (i === 1 ? 0.45 : 0.75)), g })));
-  const ring = (r, n, g) => Array.from({ length: n }, () => { const a = R.next() * Math.PI * 2, rr = r + R.gauss() * 0.14; return { p: [Math.cos(a) * rr, 1.5 + R.gauss() * 0.12, Math.sin(a) * rr], g }; });
+  const centres = [[-3, -1.5], [2.6, -1], [0, 2.8]];
+  const B = centres.flatMap((c, g) => Array.from({ length: blobs.n }, () => ({ p: c.map((v) => v + R.gauss() * 0.75), g })));
+  const ring = (r, n, g) => Array.from({ length: n }, () => { const a = R.next() * Math.PI * 2, rr = r + R.gauss() * 0.14; return { p: [Math.cos(a) * rr, Math.sin(a) * rr], g }; });
   const nIn = Math.round(rings.n * 0.32);
   return { blobs: B, rings: [...ring(1.4, nIn, 0), ...ring(4, rings.n - nIn, 1)] };
 }
@@ -46,31 +46,42 @@ export function dbscan(P, eps, minPts) {
 
 export function mount({ canvas, controls }, ctx) {
   const sets = makeSets(ctx.data);
-  const S = createStage(canvas, { camera: [0, 9, 12], target: [0, 1.5, 0], minDistance: 6 });
-  S.ground(30, -0.01);
-  const geo = new THREE.SphereGeometry(0.12, 12, 8);
-  const mats = PALETTE.map((c) => S.mat(c)), noiseMat = new THREE.MeshStandardMaterial({ color: col('muted'), transparent: true, opacity: 0.45 }), plain = S.mat('ink-2');
-  const cGeo = new THREE.SphereGeometry(0.38, 24, 16);
-  let meshes = [], cents = [];
+  const S = createSvgStage(canvas, { width: 800, height: 560 });
+  const col = (t) => S.color(t);
+  const CX = 400, CY = 280, SC = 48;              // world units → pixels
+  const px = (p) => [CX + p[0] * SC, CY - p[1] * SC];
+  S.el('rect', { x: CX - 5.6 * SC, y: CY - 5.6 * SC, width: 11.2 * SC, height: 11.2 * SC, rx: 10, style: `fill:${col('surface')};stroke:${col('line')}` });
+  const epsG = S.group(), ptG = S.group(), cG = S.group();
+  let dots = [], cents = [], focus = 0;
   const st = { set: 'blobs', algo: 'kmeans', k: 3, eps: 0.7, minPts: 4, A: null, C: null, phase: 'none' };
   const done = new Set();
   const pts = () => sets[st.set];
 
   function rebuildPoints() {
-    meshes.forEach((m) => S.scene.remove(m));
-    meshes = pts().map(({ p }) => { const m = new THREE.Mesh(geo, plain); m.position.set(...p); m.castShadow = true; S.scene.add(m); return m; });
+    S.clear(ptG); focus = 0;
+    dots = pts().map(({ p }, i) => { const [x, y] = px(p); const c = S.el('circle', { cx: x, cy: y, r: 5 }, ptG); S.pick(c, () => { focus = i; drawEps(); }); return c; });
   }
   function drawCentroids() {
-    cents.forEach((c) => S.scene.remove(c)); cents = [];
+    S.clear(cG); cents = [];
     if (st.algo !== 'kmeans' || !st.C) return;
     cents = st.C.map((c, j) => {
-      const m = new THREE.Mesh(cGeo, new THREE.MeshStandardMaterial({ color: col(PALETTE[j]), transparent: true, opacity: 0.55, emissive: col(PALETTE[j]), emissiveIntensity: 0.3 }));
-      m.position.set(...c); S.scene.add(m); return m;
+      const g = S.el('g', {}, cG);
+      S.el('path', { d: 'M0,-13 L13,0 L0,13 L-13,0 Z', style: `fill:${col(PALETTE[j])};stroke:${col('ink')};stroke-width:2` }, g);
+      S.el('path', { d: 'M-5,0 H5 M0,-5 V5', style: `stroke:${col('accent-ink')};stroke-width:2` }, g);
+      g.setAttribute('transform', `translate(${px(c).join(',')})`); return g;
     });
   }
+  function drawEps() {
+    S.clear(epsG);
+    if (st.algo !== 'dbscan') return;
+    const p = pts()[focus].p, [x, y] = px(p);
+    const n = pts().filter((q) => d2(q.p, p) <= st.eps * st.eps).length - 1;
+    S.el('circle', { cx: x, cy: y, r: st.eps * SC, style: `fill:${col('part-find')};fill-opacity:.08;stroke:${col('ink-2')};stroke-dasharray:5 4` }, epsG);
+    S.el('text', { x: x + st.eps * SC + 6, y: y - 4, style: `font-size:12px;fill:${col('ink-2')}`, text: `${n} neighbours within ε ${n >= st.minPts ? '→ core' : '→ not dense'}` }, epsG);
+  }
   function paint() {
-    meshes.forEach((m, i) => { const a = st.A?.[i]; m.material = a == null ? plain : a < 0 ? noiseMat : mats[a % mats.length]; });
-    drawCentroids(); score();
+    dots.forEach((c, i) => { const a = st.A?.[i]; c.setAttribute('style', a == null ? `fill:${col('ink-2')};fill-opacity:.55` : a < 0 ? `fill:${col('surface')};stroke:${col('muted')};stroke-width:1.5` : `fill:${col(PALETTE[a % PALETTE.length])};fill-opacity:.9`); });
+    drawCentroids(); drawEps(); score();
   }
 
   // k-means pieces
@@ -96,13 +107,13 @@ export function mount({ canvas, controls }, ctx) {
   function update() {
     const P = pts().map((x) => x.p);
     const from = st.C.map((c) => c.slice());
-    st.C = st.C.map((c, j) => { const m = P.filter((_, i) => st.A[i] === j); return m.length ? [0, 1, 2].map((d) => m.reduce((s, p) => s + p[d], 0) / m.length) : c; });
+    st.C = st.C.map((c, j) => { const m = P.filter((_, i) => st.A[i] === j); return m.length ? [0, 1].map((d) => m.reduce((s, p) => s + p[d], 0) / m.length) : c; });
     st.phase = 'updated'; drawCentroids();
-    cents.forEach((m, j) => S.tween(500, (k) => m.position.set(...from[j].map((v, d) => v + (st.C[j][d] - v) * k))));
+    cents.forEach((g, j) => S.tween(500, (k) => g.setAttribute('transform', `translate(${px(from[j].map((v, d) => v + (st.C[j][d] - v) * k)).join(',')})`), ease.inOut));
     say('Each centre moves to the middle of its points. Assign again.');
   }
   function runAll() { if (!st.C) initKm(); for (let i = 0; i < 50; i++) { if (st.phase !== 'assigned') { if (!assign()) break; } update(); } assign(); }
-  function runDb() { st.A = dbscan(pts().map((x) => x.p), st.eps, st.minPts); paint(); const nc = Math.max(-1, ...st.A) + 1, nn = st.A.filter((a) => a < 0).length; say(`DBSCAN found <b>${nc}</b> cluster${nc === 1 ? '' : 's'} and <b>${nn}</b> noise point${nn === 1 ? '' : 's'} (grey).`); }
+  function runDb() { st.A = dbscan(pts().map((x) => x.p), st.eps, st.minPts); paint(); const nc = Math.max(-1, ...st.A) + 1, nn = st.A.filter((a) => a < 0).length; say(`DBSCAN found <b>${nc}</b> cluster${nc === 1 ? '' : 's'} and <b>${nn}</b> noise point${nn === 1 ? '' : 's'} (hollow). Click any point to see its ε-neighbourhood.`); }
 
   function score() {
     const s = st.A ? matchScore(st.A, pts().map((x) => x.g)) : null;
@@ -122,7 +133,7 @@ export function mount({ canvas, controls }, ctx) {
     <div class="ctl-group"><span class="slot-l">Algorithm</span><div class="toggle-row"><button class="chip-opt" data-algo="kmeans">k-means</button><button class="chip-opt" data-algo="dbscan">DBSCAN</button></div></div>
     <div id="kmBox"><label class="slider"><span><b>k</b> <small>number of clusters</small></span><input type="range" min="2" max="6" step="1" value="3" id="k"><output id="kO"></output></label>
       <div class="toggle-row" style="margin-top:8px"><button class="btn ghost sm" id="init">1 · Place centres</button><button class="btn ghost sm" id="asg">2 · Assign</button><button class="btn ghost sm" id="upd">3 · Update</button><button class="btn primary sm" id="all">Run to the end</button></div></div>
-    <div id="dbBox" hidden><label class="slider"><span><b>Radius ε</b> <small>how close is a neighbour</small></span><input type="range" min="0.2" max="3" step="0.05" value="0.7" id="eps"><output id="epsO"></output></label>
+    <div id="dbBox" hidden><label class="slider"><span><b>Radius ε</b> <small>how close is a neighbour</small></span><input type="range" min="0.2" max="2.5" step="0.05" value="0.7" id="eps"><output id="epsO"></output></label>
       <label class="slider"><span><b>minPts</b> <small>neighbours to be “dense”</small></span><input type="range" min="2" max="12" step="1" value="4" id="mp"><output id="mpO"></output></label></div>
     <div class="stats"><div class="stat wide"><span>Match with the hidden true groups</span><b id="score">–</b></div></div>
     <div class="readout" id="read"></div>

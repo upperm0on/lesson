@@ -1,75 +1,91 @@
-// Lab 8 — Apriori on a lattice of itemsets: count level by level, prune, then mine rules.
-import { createStage, THREE, col, ease } from '../core/stage3d.js';
-import { esc } from '../ui/format.js';
+// Lab 8 — Apriori on the itemset lattice (2D Hasse diagram, as drawn in every textbook).
+// Count level by level; whole branches above a rare set are skipped. Then mine rules.
+import { createSvgStage, ease } from '../core/stage2d.js';
+import { esc, fmt } from '../ui/format.js';
 
 const combos = (arr, k) => (k === 0 ? [[]] : arr.flatMap((x, i) => combos(arr.slice(i + 1), k - 1).map((c) => [x, ...c])));
 const key = (s) => s.join(' + ');
 
+/** Pure Apriori: returns per-level { counted, skipped, frequent } and the frequent sets. */
+export function apriori(items, baskets, minSup) {
+  const B = baskets.map((b) => new Set(b));
+  const support = (s) => B.filter((b) => s.every((x) => b.has(x))).length;
+  const levels = [], freq = [];
+  for (let k = 1; k <= 3; k++) {
+    const all = combos(items, k);
+    const prev = new Set(freq.filter((s) => s.length === k - 1).map(key));
+    const cands = k === 1 ? all : all.filter((s) => combos(s, k - 1).every((sub) => prev.has(key(sub))));
+    const f = cands.filter((s) => support(s) >= minSup);
+    freq.push(...f);
+    levels.push({ k, all: all.length, counted: cands.length, frequent: f.length, cands });
+    if (!f.length) break;
+  }
+  return { levels, freq, support };
+}
+
 export function mount({ canvas, controls }, ctx) {
   const { items, baskets, minConf, minLift } = ctx.data;
-  const B = baskets.map((b) => new Set(b)), N = B.length;
-  const support = (s) => B.filter((b) => s.every((x) => b.has(x))).length;
-  const S = createStage(canvas, { camera: [0, 9, 15], target: [0, 3, 0], minDistance: 8 });
-  S.ground(40);
-
-  // lattice nodes for sizes 1..3
+  const N = baskets.length;
+  const short = Object.fromEntries(items.map((it) => [it, ctx.data.short?.[it] || it.slice(0, 2)]));
+  const S = createSvgStage(canvas, { width: 800, height: 560 });
+  const col = (t) => S.color(t);
   const LEVELS = [1, 2, 3].map((k) => combos(items, k));
-  const radius = [4.2, 5.8, 7], height = [0.6, 3.2, 5.8];
+  const Y = [480, 300, 120], LW = [770, 770, 770];
+  const pos = (li, i) => [15 + (LW[li] / LEVELS[li].length) * (i + 0.5), Y[li]];
+  const B = baskets.map((b) => new Set(b));
+  const support = (s) => B.filter((b) => s.every((x) => b.has(x))).length;
+
+  S.el('text', { x: 12, y: Y[2] - 34, style: `font-size:13px;font-weight:600;fill:${col('muted')}`, text: 'Triples (35)' }, S.svg);
+  S.el('text', { x: 12, y: Y[1] - 34, style: `font-size:13px;font-weight:600;fill:${col('muted')}`, text: 'Pairs (21)' }, S.svg);
+  S.el('text', { x: 12, y: Y[0] - 34, style: `font-size:13px;font-weight:600;fill:${col('muted')}`, text: 'Single items (7)' }, S.svg);
+  const legend = S.group();
+  [['part-listen', 'frequent'], ['muted', 'counted, too rare'], ['line', 'skipped: never counted']].forEach(([c, l], i) => {
+    S.el('circle', { cx: 300 + i * 150, cy: 22, r: 6, style: `fill:${col(c)};fill-opacity:${i === 2 ? 0.3 : 0.8}` }, legend);
+    S.el('text', { x: 310 + i * 150, y: 26, style: `font-size:12px;fill:${col('muted')}`, text: l }, legend);
+  });
+  const edgeG = S.group(), nodeG = S.group();
   const nodes = new Map();
-  const geo = new THREE.SphereGeometry(1, 24, 16);
-  const ghost = new THREE.MeshStandardMaterial({ color: col('line'), transparent: true, opacity: 0.25 });
   LEVELS.forEach((sets, li) => sets.forEach((s, i) => {
-    const a = (i / sets.length) * Math.PI * 2;
-    const m = new THREE.Mesh(geo, ghost); m.scale.setScalar(0.16);
-    m.position.set(Math.cos(a) * radius[li], height[li], Math.sin(a) * radius[li]);
-    S.scene.add(m);
-    const lab = S.label(esc(key(s)), li === 0 ? 'pill' : 'tagline'); lab.position.set(0, 1.6, 0); lab.visible = li === 0; m.add(lab);
-    const n = { s, m, lab, li, state: 'ghost', sup: support(s) };
+    const [x, y] = pos(li, i);
+    const g = S.el('g', { transform: `translate(${x},${y})` }, nodeG);
+    const w = [96, 32, 16][li];
+    const shape = li === 2 ? S.el('circle', { r: 7 }, g) : S.el('rect', { x: -w / 2, y: -12, width: w, height: 24, rx: 12 }, g);
+    const label = li < 2 ? S.el('text', { y: 4, 'text-anchor': 'middle', style: `font-size:${li ? 10 : 12}px;font-weight:600`, text: li ? s.map((x) => short[x]).join('·') : s[0] }, g) : null;
+    S.el('title', { text: `{${s.join(', ')}}` }, g);
+    const n = { s, li, g, shape, label, x, y, state: 'ghost', sup: support(s) };
+    S.pick(g, () => read(n));
     nodes.set(key(s), n);
-    S.pick(m, () => read(n), (on) => { if (li > 0) lab.visible = on || n.state === 'freq' && li === 2; });
   }));
-  const edges = new THREE.Group(); S.scene.add(edges);
-  const frequentMat = (li) => S.mat(['part-listen', 'part-think', 'hot'][li], { roughness: 0.35 });
-  const prunedMat = new THREE.MeshStandardMaterial({ color: col('muted'), transparent: true, opacity: 0.5 });
+  const paint = (n) => {
+    const f = { ghost: ['line', 0.3], freq: [['part-listen', 'part-think', 'hot'][n.li], 0.85], pruned: ['muted', 0.7] }[n.state];
+    n.shape.setAttribute('style', `fill:${col(f[0])};fill-opacity:${f[1]};stroke:${col(n.state === 'ghost' ? 'line' : f[0])};stroke-width:1.2${n.state === 'ghost' ? ';stroke-dasharray:3 2' : ''}`);
+    if (n.label) n.label.style.fill = n.state === 'freq' ? col('accent-ink') : col(n.state === 'ghost' ? 'muted' : 'ink');
+  };
 
   let minSup = 4, level = 0, counted = 0, freq = [];
   const total = LEVELS.reduce((s, l) => s + l.length, 0);
   function reset() {
     level = 0; counted = 0; freq = [];
-    nodes.forEach((n) => { n.state = 'ghost'; n.m.material = ghost; n.m.scale.setScalar(0.16); n.m.position.y = height[n.li]; n.lab.visible = n.li === 0; });
-    edges.clear(); sync(); $('#rules').innerHTML = ''; $('#read').innerHTML = 'Press <b>Count level 1</b>.';
+    nodes.forEach((n) => { n.state = 'ghost'; paint(n); n.g.style.opacity = 1; });
+    S.clear(edgeG); sync(); $('#rules').innerHTML = ''; $('#read').innerHTML = 'Press <b>Count level 1</b>: Apriori counts how many of the 20 baskets contain each single item.';
   }
-  function step() {
+  async function step() {
     const k = level + 1;
-    let cands;
-    if (k === 1) cands = LEVELS[0];
-    else {
-      const prev = new Set(freq.filter((s) => s.length === k - 1).map(key));
-      // join + prune: every (k-1)-subset must be frequent
-      cands = LEVELS[k - 1].filter((s) => combos(s, k - 1).every((sub) => prev.has(key(sub))));
-    }
+    const prev = new Set(freq.filter((s) => s.length === k - 1).map(key));
+    const cands = k === 1 ? LEVELS[0] : LEVELS[k - 1].filter((s) => combos(s, k - 1).every((sub) => prev.has(key(sub))));
     const skipped = LEVELS[k - 1].length - cands.length;
     counted += cands.length;
     let nf = 0;
-    cands.forEach((s, i) => {
+    $('#step').disabled = true;
+    for (const s of cands) {
       const n = nodes.get(key(s)); const ok = n.sup >= minSup;
       n.state = ok ? 'freq' : 'pruned'; if (ok) { freq.push(s); nf++; }
-      setTimeout(() => {
-        n.m.material = ok ? frequentMat(n.li) : prunedMat;
-        const s1 = 0.16 + 0.5 * Math.sqrt(n.sup / N);
-        S.tween(450, (t) => { n.m.scale.setScalar(0.16 + (s1 - 0.16) * t); if (!ok) n.m.position.y = height[n.li] - t * 0.4; }, ease.back);
-        if (ok && n.li > 0) {
-          n.lab.visible = n.li === 2;
-          combos(s, k - 1).forEach((sub) => {
-            const p = nodes.get(key(sub)).m.position;
-            const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([p, n.m.position.clone()]), new THREE.LineBasicMaterial({ color: col('ink-2'), transparent: true, opacity: 0.35 }));
-            edges.add(line);
-          });
-        }
-      }, i * 40);
-    });
+      paint(n);
+      if (ok && k > 1) combos(s, k - 1).forEach((sub) => { const p = nodes.get(key(sub)); S.el('line', { x1: p.x, y1: p.y - 12, x2: n.x, y2: n.y + (n.li === 2 ? 7 : 12), style: `stroke:${col('ink-2')};stroke-opacity:.35;stroke-width:1.2` }, edgeG); });
+      await S.tween(60, (t) => n.g.setAttribute('transform', `translate(${n.x},${n.y}) scale(${1 + 0.25 * Math.sin(t * Math.PI)})`), ease.out);
+    }
     level = k;
-    $('#read').innerHTML = `<b>Level ${k}:</b> counted ${cands.length} candidate${cands.length === 1 ? '' : 's'}${k > 1 ? ` — <b>${skipped} skipped without counting</b>, because they contained an infrequent subset` : ''}. ${nf} frequent (support ≥ ${minSup}/${N}).`;
+    $('#read').innerHTML = fmt(`**Level ${k}:** counted ${cands.length} itemset${cands.length === 1 ? '' : 's'}${k > 1 ? `, and **skipped ${skipped} without counting** because each contains a set that was already too rare` : ''}. ${nf} are frequent (in at least ${minSup} of ${N} baskets).`);
     if (k === 3 || nf === 0) finish();
     sync();
   }
@@ -93,18 +109,19 @@ export function mount({ canvas, controls }, ctx) {
     $('#nRules').textContent = `${shown.length} rule${shown.length === 1 ? '' : 's'} with confidence ≥ ${Math.round(confMin * 100)}%. Click one.`;
   }
   function pickRule(r) {
-    const all = [...r.A, ...r.B].sort((a, b) => items.indexOf(a) - items.indexOf(b));
-    nodes.forEach((n) => { n.m.material.emissive?.set?.(0x000000); });
-    [r.A, r.B, all].forEach((s) => { const n = nodes.get(key([...s].sort((a, b) => items.indexOf(a) - items.indexOf(b)))); if (n) { n.m.material = n.m.material.clone(); n.m.material.emissive = col('hot'); n.m.material.emissiveIntensity = 0.5; } });
+    const sorted = (s) => [...s].sort((a, b) => items.indexOf(a) - items.indexOf(b));
+    const hit = new Set([key(sorted(r.A)), key(sorted(r.B)), key(sorted([...r.A, ...r.B]))]);
+    nodes.forEach((n) => { n.g.style.opacity = hit.has(key(n.s)) ? 1 : 0.25; });
     const good = r.conf >= minConf && r.lift >= minLift;
-    $('#read').innerHTML = `<b>${esc(r.A.join(', '))} → ${esc(r.B.join(', '))}</b><br>
-      Support ${r.sup}/${N} · confidence ${Math.round(r.conf * 100)}% · lift ${r.lift.toFixed(2)}.<br>
-      ${r.lift > 1.05 ? `People who buy ${esc(r.A.join(' & '))} are <b>${r.lift.toFixed(1)}×</b> as likely to buy ${esc(r.B.join(' & '))} as an average shopper.` : r.lift < 0.95 ? 'Lift below 1: they go together <b>less</b> than chance.' : 'Lift ≈ 1: no more than chance.'}
-      ${good ? '' : `<br><span class="muted">Goal needs confidence ≥ ${minConf * 100}% and lift ≥ ${minLift}.</span>`}`;
+    const sA = support(r.A), sB = support(r.B);
+    $('#read').innerHTML = fmt(`**${r.A.join(', ')} → ${r.B.join(', ')}**\nSupport: in **${r.sup} of ${N}** baskets. Confidence: ${r.sup} of the ${sA} baskets with ${r.A.join(' & ')} = **${Math.round(r.conf * 100)}%**. Lift: ${Math.round(r.conf * 100)}% ÷ ${Math.round((sB / N) * 100)}% (how often anyone buys ${r.B.join(' & ')}) = **${r.lift.toFixed(2)}**.`).replace('\n', '<br>')
+      + `<br>${r.lift > 1.05 ? `So ${esc(r.A.join(' & '))} buyers are <b>${r.lift.toFixed(1)}×</b> as likely as an average shopper to buy ${esc(r.B.join(' & '))}.` : r.lift < 0.95 ? 'Lift below 1: they go together <b>less</b> than chance.' : 'Lift ≈ 1: no more than chance.'}`
+      + (good ? '' : `<br><span class="muted">Goal needs confidence ≥ ${minConf * 100}% and lift ≥ ${minLift}.</span>`);
     if (good) ctx.complete('Found a strong, interesting rule');
   }
   function read(n) {
-    $('#read').innerHTML = `<b>{${esc(n.s.join(', '))}}</b> appears in ${n.sup} of ${N} baskets (support ${Math.round((n.sup / N) * 100)}%). ${n.state === 'ghost' ? 'Apriori never had to count it.' : n.state === 'pruned' ? 'Counted, but below minimum support.' : 'Frequent.'}`;
+    nodes.forEach((m) => { m.g.style.opacity = 1; });
+    $('#read').innerHTML = fmt(`**{${n.s.join(', ')}}** is in ${n.sup} of ${N} baskets (support ${Math.round((n.sup / N) * 100)}%). ${n.state === 'ghost' ? (level ? 'Apriori **never had to count it**.' : 'Not counted yet.') : n.state === 'pruned' ? 'Counted, but below minimum support.' : 'Frequent.'}`);
   }
 
   controls.innerHTML = `
@@ -119,7 +136,7 @@ export function mount({ canvas, controls }, ctx) {
   function sync() {
     $('#supO').textContent = `${minSup} (${Math.round((minSup / N) * 100)}%)`;
     $('#confO').textContent = `${Math.round(+$('#conf').value * 100)}%`;
-    $('#step').textContent = level >= 3 ? 'Done — rules below ↓' : `Count level ${level + 1}`;
+    $('#step').textContent = level >= 3 ? 'Done: rules below ↓' : `Count level ${level + 1}`;
     $('#step').disabled = level >= 3;
     $('#cnt').textContent = counted;
     $('#confWrap').hidden = level < 3; $('#nRules').hidden = level < 3;

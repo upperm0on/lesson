@@ -1,9 +1,9 @@
-// Lab 9 — decision tree (CART, Gini) on two features: split by hand or grow to a depth; watch overfitting.
-import { createStage, THREE, col } from '../core/stage3d.js';
+// Lab 9 — decision tree (CART, Gini) on two features, drawn as a 2D scatter plot: every split is a
+// line across the plot and a new node in the tree. Split by hand or grow to a depth; watch overfitting.
+import { createSvgStage } from '../core/stage2d.js';
 import { rng } from '../core/rng.js';
 import { esc } from '../ui/format.js';
 
-const SZ = 9;                               // floor size in world units
 const gini = (ys) => { if (!ys.length) return 0; const p = ys.filter((y) => y === 0).length / ys.length; return 1 - p * p - (1 - p) * (1 - p); };
 const majority = (ys) => (ys.filter((y) => y === 0).length >= ys.length / 2 ? 0 : 1);
 
@@ -37,24 +37,22 @@ export function mount({ canvas, controls }, ctx) {
   const { features, classes, target } = ctx.data;
   const pts = makeData(ctx.data);
   const train = pts.filter((p) => !p.test), test = pts.filter((p) => p.test);
-  const S = createStage(canvas, { camera: [0, 11, 11], target: [0, 0, 0.5], minDistance: 7 });
-  S.ground(30, -0.01);
-  const toW = (v, f) => (v / 10) * SZ - SZ / 2;
-
-  // axes labels
-  const lx = S.label(`<b>${esc(features[0].name)} →</b>`, 'axis-label'); lx.position.set(0, 0, SZ / 2 + 0.9); S.scene.add(lx);
-  const lz = S.label(`<b>${esc(features[1].name)} →</b>`, 'axis-label'); lz.position.set(-SZ / 2 - 1.2, 0, 0); S.scene.add(lz);
-
-  // points
-  const geo = new THREE.SphereGeometry(0.13, 14, 10);
-  const solid = classes.map((c) => S.mat(c.color));
-  const hollow = classes.map((c) => new THREE.MeshStandardMaterial({ color: col(c.color), transparent: true, opacity: 0.35 }));
-  pts.forEach((p) => { const m = new THREE.Mesh(geo, (p.test ? hollow : solid)[p.y]); m.position.set(toW(p.x[0]), 0.16, toW(p.x[1])); m.castShadow = !p.test; S.scene.add(m); });
-
+  const S = createSvgStage(canvas, { width: 800, height: 560 });
+  const col = (t) => S.color(t);
+  const PX = 70, PY = 24, PS = 470;                      // plot square
+  const sx = (v) => PX + (v / 10) * PS, sy = (v) => PY + PS - (v / 10) * PS;
+  const plotG = S.group(), regionG = S.group(plotG), lineG = S.group(plotG), ptG = S.group(plotG), selG = S.group(plotG), treeG = S.group();
+  S.el('rect', { x: PX, y: PY, width: PS, height: PS, style: `fill:none;stroke:${col('ink-2')};stroke-width:1.5` }, plotG);
+  for (let v = 0; v <= 10; v += 2) {
+    S.el('text', { x: sx(v), y: PY + PS + 18, 'text-anchor': 'middle', style: `font-size:12px;fill:${col('muted')}`, text: String(v) }, plotG);
+    S.el('text', { x: PX - 8, y: sy(v) + 4, 'text-anchor': 'end', style: `font-size:12px;fill:${col('muted')}`, text: String(v) }, plotG);
+  }
+  S.el('text', { x: PX + PS / 2, y: PY + PS + 40, 'text-anchor': 'middle', style: 'font-size:13px;font-weight:600', text: `${features[0].name} (${features[0].unit}) →` }, plotG);
+  S.el('text', { x: 22, y: PY + PS / 2, 'text-anchor': 'middle', transform: `rotate(-90 22 ${PY + PS / 2})`, style: 'font-size:13px;font-weight:600', text: `${features[1].name} (${features[1].unit}) →` }, plotG);
+  pts.forEach((p) => S.el('circle', { cx: sx(p.x[0]), cy: sy(p.x[1]), r: p.test ? 4 : 4.5, style: p.test ? `fill:${col('surface')};stroke:${col(classes[p.y].color)};stroke-width:1.6` : `fill:${col(classes[p.y].color)};fill-opacity:.85` }, ptG));
+  S.el('text', { x: PX + PS, y: 16, 'text-anchor': 'end', style: `font-size:11px;fill:${col('muted')}`, text: 'solid = training · hollow = test (never seen in training)' }, plotG);
   // tree
-  let root, selected = null, preview = null;
-  const deco = new THREE.Group(); S.scene.add(deco);
-  const leafMats = classes.map((c) => new THREE.MeshBasicMaterial({ color: col(c.color), transparent: true, opacity: 0.16, side: THREE.DoubleSide }));
+  let root, selected = null;
   const newNode = (bounds, depth) => ({ bounds, depth, pts: train.filter((p) => p.x[0] >= bounds[0][0] && p.x[0] < bounds[0][1] && p.x[1] >= bounds[1][0] && p.x[1] < bounds[1][1]) });
   function split(n, f, t) {
     const bl = n.bounds.map((r) => r.slice()), br = n.bounds.map((r) => r.slice());
@@ -67,43 +65,58 @@ export function mount({ canvas, controls }, ctx) {
   const acc = (set) => set.filter((p) => predict(root, p.x) === p.y).length / set.length;
   function grow(n, maxD) { if (n.depth >= maxD || gini(n.pts.map((p) => p.y)) === 0 || n.pts.length < 2) return; const b = bestSplit(n.pts, n.bounds); if (!b || b.gain <= 0) return; split(n, b.f, b.t); grow(n.l, maxD); grow(n.r, maxD); }
   const fresh = () => newNode([[0, 10], [0, 10]], 0);
-
-  let unpicks = [];
+  const box = ([[x0, x1], [y0, y1]]) => ({ x: sx(x0), y: sy(y1), width: sx(x1) - sx(x0), height: sy(y0) - sy(y1) });
   function draw() {
-    unpicks.forEach((u) => u()); unpicks = [];
-    deco.traverse((o) => { if (o.isCSS2DObject) o.element.remove(); }); deco.clear();
+    S.clear(regionG); S.clear(lineG);
     leaves(root).forEach((lf) => {
-      const [[x0, x1], [z0, z1]] = lf.bounds;
-      const w = toW(x1) - toW(x0), d = toW(z1) - toW(z0);
-      const tile = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.985, d * 0.985), leafMats[majority(lf.pts.map((p) => p.y))]);
-      tile.rotation.x = -Math.PI / 2; tile.position.set((toW(x0) + toW(x1)) / 2, 0.02, (toW(z0) + toW(z1)) / 2);
-      deco.add(tile);
-      unpicks.push(S.pick(tile, () => { selected = lf; sync(); drawSel(); }));
+      const r = S.el('rect', { ...box(lf.bounds), style: `fill:${col(classes[majority(lf.pts.map((p) => p.y))].color)};fill-opacity:.12;stroke:none` }, regionG);
+      S.pick(r, () => { selected = lf; sync(); drawSel(); });
     });
-    (function walls(n) {
+    (function lines(n) {
       if (!n.split) return;
-      const { f, t } = n.split, [[x0, x1], [z0, z1]] = n.bounds, h = Math.max(0.3, 1.6 - n.depth * 0.25);
-      const len = f === 0 ? toW(z1) - toW(z0) : toW(x1) - toW(x0);
-      const wall = new THREE.Mesh(new THREE.PlaneGeometry(len, h), new THREE.MeshStandardMaterial({ color: col('ink-2'), transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-      if (f === 0) { wall.rotation.y = Math.PI / 2; wall.position.set(toW(t), h / 2, (toW(z0) + toW(z1)) / 2); } else wall.position.set((toW(x0) + toW(x1)) / 2, h / 2, toW(t));
-      deco.add(wall); walls(n.l); walls(n.r);
+      const { f, t } = n.split, [[x0, x1], [y0, y1]] = n.bounds, w = Math.max(1, 3.2 - n.depth * 0.5);
+      S.el('line', f === 0 ? { x1: sx(t), x2: sx(t), y1: sy(y0), y2: sy(y1) } : { x1: sx(x0), x2: sx(x1), y1: sy(t), y2: sy(t) }, lineG).setAttribute('style', `stroke:${col('ink')};stroke-width:${w}`);
+      lines(n.l); lines(n.r);
     }(root));
-    drawSel();
+    drawTree(); drawSel();
   }
-  const selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.05, 1)), new THREE.LineBasicMaterial({ color: col('hot') }));
-  S.scene.add(selBox);
   function drawSel() {
-    selBox.visible = !!selected && !selected.split;
-    if (selBox.visible) { const [[x0, x1], [z0, z1]] = selected.bounds; selBox.scale.set(toW(x1) - toW(x0), 1, toW(z1) - toW(z0)); selBox.position.set((toW(x0) + toW(x1)) / 2, 0.04, (toW(z0) + toW(z1)) / 2); }
-    if (preview) { S.scene.remove(preview); preview = null; }
-    if (selBox.visible && mode === 'hand') {
-      const f = st.f, t = st.t, [[x0, x1], [z0, z1]] = selected.bounds;
-      if (t > selected.bounds[f][0] && t < selected.bounds[f][1]) {
-        preview = new THREE.Mesh(new THREE.PlaneGeometry(f === 0 ? toW(z1) - toW(z0) : toW(x1) - toW(x0), 1.4), new THREE.MeshBasicMaterial({ color: col('hot'), transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-        if (f === 0) { preview.rotation.y = Math.PI / 2; preview.position.set(toW(t), 0.7, (toW(z0) + toW(z1)) / 2); } else preview.position.set((toW(x0) + toW(x1)) / 2, 0.7, toW(t));
-        S.scene.add(preview);
-      }
+    S.clear(selG);
+    if (!selected || selected.split) return;
+    S.el('rect', { ...box(selected.bounds), style: `fill:none;stroke:${col('hot')};stroke-width:2.5` }, selG);
+    if (mode === 'hand' && st.t > selected.bounds[st.f][0] && st.t < selected.bounds[st.f][1]) {
+      const [[x0, x1], [y0, y1]] = selected.bounds;
+      S.el('line', st.f === 0 ? { x1: sx(st.t), x2: sx(st.t), y1: sy(y0), y2: sy(y1) } : { x1: sx(x0), x2: sx(x1), y1: sy(st.t), y2: sy(st.t) }, selG).setAttribute('style', `stroke:${col('hot')};stroke-width:2.5;stroke-dasharray:6 4`);
     }
+  }
+  /** The tree itself, drawn on the right while it is small enough to read. */
+  function drawTree() {
+    S.clear(treeG);
+    const X0 = 560, X1 = 795, d = depthOf(root);
+    S.el('text', { x: (X0 + X1) / 2, y: 40, 'text-anchor': 'middle', style: 'font-size:13px;font-weight:600', text: 'The tree' }, treeG);
+    if (d > 3) {
+      S.el('text', { x: (X0 + X1) / 2, y: 200, 'text-anchor': 'middle', style: `font-size:13px;fill:${col('bad')};font-weight:600`, text: `${leaves(root).length} leaves, depth ${d}` }, treeG);
+      S.el('text', { x: (X0 + X1) / 2, y: 222, 'text-anchor': 'middle', style: `font-size:12px;fill:${col('muted')}`, text: 'too big for a loan officer' }, treeG);
+      S.el('text', { x: (X0 + X1) / 2, y: 240, 'text-anchor': 'middle', style: `font-size:12px;fill:${col('muted')}`, text: 'to read, and a sign of' }, treeG);
+      S.el('text', { x: (X0 + X1) / 2, y: 258, 'text-anchor': 'middle', style: `font-size:12px;fill:${col('muted')}`, text: 'memorising noise' }, treeG);
+      return;
+    }
+    (function node(n, x0, x1, y) {
+      const x = (x0 + x1) / 2;
+      if (n.split) {
+        const lab = `${n.split.f ? 'years' : 'income'} < ${n.split.t.toFixed(1)}?`;
+        [[n.l, x0, x], [n.r, x, x1]].forEach(([c, a, b]) => S.el('line', { x1: x, y1: y + 12, x2: (a + b) / 2, y2: y + 78, style: `stroke:${col('muted')};stroke-width:1.2` }, treeG));
+        S.el('rect', { x: x - 48, y: y - 12, width: 96, height: 24, rx: 6, style: `fill:${col('surface')};stroke:${col('ink-2')}` }, treeG);
+        S.el('text', { x, y: y + 4, 'text-anchor': 'middle', style: 'font-size:10.5px;font-weight:600', text: lab }, treeG);
+        S.el('text', { x: (x0 + x) / 2 - 4, y: y + 44, 'text-anchor': 'end', style: `font-size:10px;fill:${col('muted')}`, text: 'yes' }, treeG);
+        S.el('text', { x: (x + x1) / 2 + 4, y: y + 44, style: `font-size:10px;fill:${col('muted')}`, text: 'no' }, treeG);
+        node(n.l, x0, x, y + 90); node(n.r, x, x1, y + 90);
+      } else {
+        const ys = n.pts.map((p) => p.y), m = majority(ys);
+        S.el('rect', { x: x - 26, y: y - 12, width: 52, height: 24, rx: 12, style: `fill:${col(classes[m].color)};fill-opacity:.85` }, treeG);
+        S.el('text', { x, y: y + 4, 'text-anchor': 'middle', style: `font-size:10px;font-weight:600;fill:${col('accent-ink')}`, text: `${ys.filter((v) => v === m).length}/${ys.length}` }, treeG);
+      }
+    }(root, X0, X1, 70));
   }
   function treeText(n, pad = '') {
     if (!n.split) { const ys = n.pts.map((p) => p.y); return `${pad}→ ${classes[majority(ys)].name} (${ys.filter((y) => y === majority(ys)).length}/${ys.length})\n`; }
@@ -121,7 +134,7 @@ export function mount({ canvas, controls }, ctx) {
     <div id="autoBox"><label class="slider"><span><b>Maximum depth</b> <small>questions in a row</small></span><input type="range" min="0" max="10" step="1" value="0" id="depth"><output id="depthO"></output></label>
       <svg id="curve" viewBox="0 0 300 110" width="100%" role="img" aria-label="Train and test accuracy by depth"></svg></div>
     <div id="handBox" hidden>
-      <p class="muted small">Click a coloured floor tile to select a leaf, choose a feature and threshold, then split.</p>
+      <p class="muted small">Click a region of the plot to select a leaf, choose a feature and threshold, then split.</p>
       <div class="toggle-row">${features.map((f, i) => `<button class="chip-opt" data-f="${i}">${esc(f.name)}</button>`).join('')}</div>
       <label class="slider"><span><b>Threshold</b></span><input type="range" min="0" max="10" step="0.1" value="5" id="thr"><output id="thrO"></output></label>
       <p class="small" id="gain"></p>

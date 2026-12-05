@@ -1,12 +1,12 @@
 # Lessons — what I’m learning
 
-Interactive courses I’m studying, each rebuilt as a website. Every module follows the same five beats: **Picture it → Play (a 3D lab) → Name it → Check → Go deeper**.
+Interactive courses I’m studying, each rebuilt as a website. Every module follows the same five beats: **Picture it → Try it (a lab) → Name it → Check → Go deeper**.
 
 **Live site:** https://upperm0on.github.io/lesson/
 
 | Course | Folder | Modules |
 |---|---|---|
-| Data Warehousing & Data Mining (“Quarry”) | [`dwdm/`](dwdm/) | 13 modules, 13 3D labs, live World Bank OLAP cube |
+| Data Warehousing & Data Mining (“Quarry”) | [`dwdm/`](dwdm/) | 13 modules, 13 labs (11 in 2D, 2 in 3D), 95 real-world photos and drawings, live World Bank OLAP cube |
 | Research Methods for Computer Scientists (BTCT 303) | [`research-methods/`](research-methods/) | 13 modules, 13 3D labs, live citation graph |
 
 ## Run locally

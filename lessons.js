@@ -7,6 +7,6 @@ export const LESSONS = [
 
 export const SITE = {
   title: 'What I’m learning',
-  lede: 'Every course I study, rebuilt as an interactive site: each idea explained simply first, then a 3D model you can play with until it clicks, then the technical words. Open any course and learn along with me.',
+  lede: 'Every course I study, rebuilt as an interactive site: each idea shown first with real-world pictures and explained simply, then a lab you can play with until it clicks, then the technical words. Open any course and learn along with me.',
   repo: 'https://github.com/upperm0on/lesson',
 };
