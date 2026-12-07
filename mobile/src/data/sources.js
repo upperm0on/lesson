@@ -1,0 +1,52 @@
+// Bibliography. Every module points at these by id.
+// `doi` lets the site pull a LIVE citation count from OpenAlex.
+// Era (Classic / Modern) is derived from `year` via CONFIG.classicBefore.
+// `text: true` marks the main course texts.
+// Optional fields used by the reference generator (src/core/cite.js):
+//   type ('article' | 'book' | 'paper' | 'report' | 'web'), publisher, edition, volume, issue, pages.
+
+const scholar = (q) => `https://scholar.google.com/scholar?q=${encodeURIComponent(q)}`;
+const dev = (path) => `https://developer.android.com/${path}`;
+
+export const SOURCES = {
+  // ── Course texts
+  phillips2022: { text: true, type: 'book', authors: 'B. Phillips, C. Stewart, K. Marsicano, B. Gardner', year: 2022, edition: '5th', publisher: 'Big Nerd Ranch', title: 'Android Programming: The Big Nerd Ranch Guide', venue: 'Big Nerd Ranch (5th ed.)', url: scholar('Phillips Stewart Marsicano Gardner Android Programming The Big Nerd Ranch Guide 5th edition'), why: 'A hands-on, build-an-app-per-chapter guide to activities, fragments, Compose, networking and data.' },
+  horton2021: { text: true, type: 'book', authors: 'J. Horton', year: 2021, edition: '3rd', publisher: 'Packt', title: 'Android Programming for Beginners', venue: 'Packt (3rd ed.)', url: scholar('Horton Android Programming for Beginners 3rd edition Packt'), why: 'A gentle first pass through Java and Kotlin Android apps, from layouts to databases.' },
+  kotlinInAction2024: { text: true, type: 'book', authors: 'S. Aleksandrov, R. Elizarov, S. Isakova, D. Jemerov', year: 2024, edition: '2nd', publisher: 'Manning', title: 'Kotlin in Action', venue: 'Manning (2nd ed.)', url: scholar('Aleksandrov Elizarov Isakova Jemerov Kotlin in Action 2nd edition Manning'), why: 'The language itself: null safety, lambdas, data classes and coroutines, written by the Kotlin team.' },
+  googleBasics: { text: true, type: 'web', authors: 'Google', year: 2023, title: 'Android Basics with Compose', venue: 'Android Developers', url: 'https://developer.android.com/courses/android-basics-compose/course', why: 'Google’s free step-by-step course for building your first Kotlin and Compose apps.' },
+
+  // ── Official docs
+  archGuide: { type: 'web', authors: 'Google', year: 2025, title: 'Guide to app architecture', venue: 'Android Developers', url: dev('topic/architecture'), why: 'How to split an app into UI, domain and data layers so it survives change.' },
+  lifecycleDoc: { type: 'web', authors: 'Google', year: 2025, title: 'The activity lifecycle', venue: 'Android Developers', url: dev('guide/components/activities/activity-lifecycle'), why: 'Which callbacks run when an activity starts, hides, rotates or dies.' },
+  anrDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Keep your app responsive (ANRs)', venue: 'Android Developers', url: dev('topic/performance/issues/anr'), why: 'Why blocking the main thread freezes the screen, and how to avoid the “not responding” dialog.' },
+  roomDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Save data in a local database using Room', venue: 'Android Developers', url: dev('training/data-storage/room'), why: 'Entities, DAOs and queries for storing structured data on the phone.' },
+  workDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Schedule tasks with WorkManager', venue: 'Android Developers', url: dev('develop/background-work/background-tasks/persistent'), why: 'Run background work that must finish even if the app closes.' },
+  permDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Request runtime permissions', venue: 'Android Developers', url: dev('training/permissions/requesting'), why: 'How to ask for camera, location and other dangerous permissions at the right moment.' },
+  signDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Sign your app', venue: 'Android Developers', url: dev('studio/publish/app-signing'), why: 'Keystores and signing keys: what proves an update comes from you.' },
+  apkDoc: { type: 'web', authors: 'Google', year: 2025, title: 'About Android App Bundles', venue: 'Android Developers', url: dev('guide/app-bundle'), why: 'What is inside an APK and how app bundles shrink what users download.' },
+  coroutinesDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Kotlin coroutines on Android', venue: 'Android Developers', url: dev('kotlin/coroutines'), why: 'Move slow work off the main thread with suspend functions and scopes.' },
+  densityDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Support different screen sizes and pixel densities', venue: 'Android Developers', url: dev('training/multiscreen/screendensities'), why: 'dp, sp and resource buckets so one app looks right on every phone.' },
+  listsDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Create dynamic lists with RecyclerView', venue: 'Android Developers', url: dev('develop/ui/views/layout/recyclerview'), why: 'Show long lists efficiently by recycling row views.' },
+  stateDoc: { type: 'web', authors: 'Google', year: 2025, title: 'State and Jetpack Compose', venue: 'Android Developers', url: dev('develop/ui/compose/state'), why: 'The idea behind Compose: the screen is a function of state.' },
+  navDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Navigation', venue: 'Android Developers', url: dev('guide/navigation'), why: 'Move between screens with a back stack and typed destinations.' },
+  sensorsDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Sensors overview', venue: 'Android Developers', url: dev('develop/sensors-and-location/sensors/sensors_overview'), why: 'Read the accelerometer, gyroscope and other motion and environment sensors.' },
+  notifDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Notifications overview', venue: 'Android Developers', url: dev('develop/ui/views/notifications'), why: 'Channels, builders and taps: how an app talks to the user outside its screen.' },
+  testDoc: { type: 'web', authors: 'Google', year: 2025, title: 'Fundamentals of testing Android apps', venue: 'Android Developers', url: dev('training/testing/fundamentals'), why: 'What to test locally, what on a device, and how to keep tests fast.' },
+
+  // ── Classic papers
+  felt2011: { type: 'paper', authors: 'A. P. Felt, E. Chin, S. Hanna, D. Song, D. Wagner', year: 2011, title: 'Android Permissions Demystified', venue: 'ACM CCS', doi: '10.1145/2046707.2046779', why: 'Shows many apps ask for more permissions than they use.' },
+  zhou2012: { type: 'paper', authors: 'Y. Zhou, X. Jiang', year: 2012, title: 'Dissecting Android Malware: Characterization and Evolution', venue: 'IEEE Symposium on Security and Privacy', doi: '10.1109/SP.2012.16', why: 'How real Android malware gets in and what it does once installed.' },
+  pathak2012: { type: 'paper', authors: 'A. Pathak, Y. C. Hu, M. Zhang', year: 2012, title: 'Where Is the Energy Spent Inside My App? Fine Grained Energy Accounting on Smartphones with Eprof', venue: 'ACM EuroSys', doi: '10.1145/2168836.2168841', why: 'Finds that much of an app’s battery drain goes to network and idle wake-ups.' },
+  liu2014: { type: 'paper', authors: 'Y. Liu, C. Xu, S.-C. Cheung', year: 2014, title: 'Characterizing and Detecting Performance Bugs for Smartphone Applications', venue: 'ICSE', doi: '10.1145/2568225.2568229', why: 'Why apps freeze: long work on the UI thread and other common performance bugs.' },
+  choudhary2015: { type: 'paper', authors: 'S. R. Choudhary, A. Gorla, A. Orso', year: 2015, title: 'Automated Test Input Generation for Android: Are We There Yet?', venue: 'IEEE/ACM ASE', doi: '10.1109/ASE.2015.89', why: 'Compares automatic testing tools and shows what they still miss.' },
+  enck2014: { type: 'article', volume: '32', issue: '2', authors: 'W. Enck, P. Gilbert, S. Han, V. Tendulkar, B.-G. Chun, L. P. Cox, J. Jung, P. McDaniel, A. N. Sheth', year: 2014, title: 'TaintDroid: An Information-Flow Tracking System for Realtime Privacy Monitoring on Smartphones', venue: 'ACM Transactions on Computer Systems', doi: '10.1145/2619091', why: 'Tracks where private data flows and finds apps sending it out.' },
+  mateus2019: { type: 'article', authors: 'B. Góis Mateus, M. Martinez', year: 2019, title: 'An Empirical Study on Quality of Android Applications Written in Kotlin Language', venue: 'Empirical Software Engineering', doi: '10.1007/s10664-019-09727-4', why: 'Compares code quality of Kotlin and Java Android apps with real data.' },
+  coppola2019: { type: 'paper', authors: 'R. Coppola, L. Ardito, M. Torchiano', year: 2019, title: 'Characterizing the Transition to Kotlin of Android Apps: A Study on F-Droid, Play Store, and GitHub', venue: 'ACM SIGSOFT Workshop on App Market Analytics (WAMA)', doi: '10.1145/3340496.3342759', why: 'How fast real apps moved from Java to Kotlin, and what changed.' },
+  elizarov2021: { type: 'paper', authors: 'R. Elizarov, M. Belyaev, M. Akhin, I. Usmanov', year: 2021, title: 'Kotlin Coroutines: Design and Implementation', venue: 'ACM Onward!', doi: '10.1145/3486607.3486751', why: 'Why coroutines look like plain code but never block a thread.' },
+
+  // ── Recent papers
+  wang2022: { type: 'article', authors: 'Y. Wang, Y. Wang, S. Wang, Y. Liu, C. Xu, S.-C. Cheung, H. Yu, Z. Zhu', year: 2022, title: 'Runtime Permission Issues in Android Apps: Taxonomy, Practices, and Ways Forward', venue: 'IEEE Transactions on Software Engineering', doi: '10.1109/TSE.2022.3148258', why: 'The mistakes developers make with runtime permissions, and how to avoid them.' },
+  guo2022: { type: 'paper', authors: 'W. Guo, Z. Dong, L. Shen, W. Tian, T. Su, X. Peng', year: 2022, title: 'Detecting and Fixing Data Loss Issues in Android Apps', venue: 'ACM ISSTA', doi: '10.1145/3533767.3534402', why: 'Why user input vanishes on rotation or process death, and how to fix it.' },
+  mazuera2022: { type: 'article', authors: 'A. Mazuera-Rozo, C. Escobar-Velásquez, J. Espitia-Acero, D. Vega-Guzmán, C. Trubiani, M. Linares-Vásquez, G. Bavota', year: 2022, title: 'Taxonomy of Security Weaknesses in Java and Kotlin Android Apps', venue: 'Journal of Systems and Software', doi: '10.1016/j.jss.2022.111233', why: 'A catalogue of security weaknesses you can avoid in both Java and Kotlin code.' },
+  chen2023: { type: 'paper', authors: 'Z. Chen, Z. Shao', year: 2023, title: 'Transparent Runtime Change Handling for Android Apps', venue: 'ACM ASPLOS', doi: '10.1145/3582016.3582060', why: 'Why rotation and other configuration changes restart activities and cause bugs.' },
+};

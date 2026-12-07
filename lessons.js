@@ -1,6 +1,7 @@
 // The ONE list of lessons on this site. Add a line when a new course folder is created.
 // Everything else (title, code, units, modules) is read from each course's own src/config.js and src/data/course.js.
 export const LESSONS = [
+  { path: 'mobile', started: '2026-12-07' },
   { path: 'dwdm', started: '2026-12-01' },
   { path: 'research-methods', started: '2026-11-29' },
 ];
