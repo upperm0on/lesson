@@ -1,11 +1,12 @@
 # Lessons — what I’m learning
 
-Interactive courses I’m studying, each rebuilt as a website. Every module follows the same five beats: **Picture it → Try it (a lab) → Name it → Check → Go deeper**.
+Interactive courses I’m studying, each rebuilt as a website. Every module goes from a real-world picture to a lab, then the technical words, a check and the sources. The newest course, Kernel, teaches each idea step by step with a worked example before its lab.
 
 **Live site:** https://upperm0on.github.io/lesson/
 
 | Course | Folder | Modules |
 |---|---|---|
+| Computer Architecture and Operating Systems (“Kernel”) | [`caos/`](caos/) | 14 modules, 14 labs (13 in 2D, 1 in 3D), each idea taught in three steps with a worked example first |
 | Mobile Application Development (“Handset”) | [`mobile/`](mobile/) | 14 modules, 14 labs (13 in 2D, 1 in 3D), every example in Kotlin and Java, live cedi exchange rates |
 | Data Warehousing & Data Mining (“Quarry”) | [`dwdm/`](dwdm/) | 13 modules, 13 labs (11 in 2D, 2 in 3D), 95 real-world photos and drawings, live World Bank OLAP cube |
 | Research Methods for Computer Scientists (BTCT 303) | [`research-methods/`](research-methods/) | 13 modules, 13 3D labs, live citation graph |
