@@ -7,6 +7,8 @@
 //  Inline marks used in text:  **strong**   ==highlight==   [[glossary term]]
 // ─────────────────────────────────────────────────────────────
 
+import { CODE } from './code.js';
+
 export const COURSE = {
   title: 'Data Warehousing & Data Mining',
   code: 'DWDM',
@@ -16,7 +18,7 @@ export const COURSE = {
   objective: 'Students design and build a small dimensional warehouse, query it with OLAP, and apply the core mining techniques (association rules, classification, clustering, outlier detection), evaluating results and respecting privacy.',
   delivery: 'Lectures plus lab practicals. Every lab works on a projector for class demonstrations.',
   texts: ['han2022', 'tan2019', 'kimball2013', 'inmon2005'],
-  intro: 'Short modules, each starting with something you have seen in real life, shown in photos and drawings. Then you **try it**: change something in a lab and watch what happens. Only then come the technical words.',
+  intro: 'Short modules, each starting with something you have seen in real life, shown in photos and drawings. Then you **try it**: change something in a lab and watch what happens. Then come the technical words, and a short program you **run and change yourself**.',
   outcomes: [
     'Explain why warehouses exist and how they differ from everyday (OLTP) databases',
     'Design an ETL flow and a star schema with a clear grain',
@@ -925,7 +927,7 @@ export const COURSE = {
 };
 
 // Convenience lookups (derived, never duplicated by hand)
-export const MODULES = COURSE.modules.map((m, i) => ({ ...m, n: i + 1 }));
+export const MODULES = COURSE.modules.map((m, i) => ({ ...m, code: CODE[m.id], n: i + 1 }));
 export const moduleById = (id) => MODULES.find((m) => m.id === id);
 export const GLOSSARY = MODULES.flatMap((m) => m.name.terms.map((t) => ({ ...t, module: m.id, n: m.n })))
   .sort((a, b) => a.term.localeCompare(b.term));

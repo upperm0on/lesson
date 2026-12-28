@@ -107,7 +107,7 @@ function route() {
   window.scrollTo({ top: 0, behavior: 'instant' });
   // first-visit walkthrough: one short tour per kind of screen
   const stage = view.querySelector('.lesson')?.dataset.stage;
-  const tours = page === 'm' ? ['lesson', stage === 'play' && 'play', stage === 'name' && 'name']
+  const tours = page === 'm' ? ['lesson', stage === 'play' && 'play', stage === 'name' && 'name', stage === 'code' && 'code']
     : page === 'capstone' || page === 'proposal' ? ['capstone']
     : !page || page === '' ? ['home'] : [];
   const n = ++routeN;

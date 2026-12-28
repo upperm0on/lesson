@@ -6,6 +6,7 @@ import { esc, fmt } from '../ui/format.js';
 import { figure, para } from '../ui/figure.js';
 import { toast } from '../ui/toast.js';
 import { sourceCard, hydrateCites, mountLatest, era } from '../ui/live.js';
+import { renderCode } from '../code/codeStage.js';
 import { loadLab } from '../labs/index.js';
 
 const STAGES = CONFIG.stages;
@@ -34,7 +35,7 @@ export function renderLesson(el, id, stageId) {
       <h1 class="lesson-title">${esc(m.title)}</h1>
       <ol class="stepper" aria-label="Lesson stages">
         ${STAGES.map((s, i) => {
-          const done = prog.visited.includes(i) && i !== si && (s.id !== 'play' || prog.labDone) && (s.id !== 'check' || m.check.every((q, qi) => prog.quiz[qi] === q.answer));
+          const done = prog.visited.includes(i) && i !== si && (s.id !== 'play' || prog.labDone) && (s.id !== 'code' || prog.codeDone) && (s.id !== 'check' || m.check.every((q, qi) => prog.quiz[qi] === q.answer));
           return `<li><a class="step ${i === si ? 'is-current' : ''} ${done ? 'is-done' : ''}" href="#/m/${m.id}/${s.id}" ${i === si ? 'aria-current="step"' : ''}>
             <span class="step-n">${done ? '✓' : i + 1}</span><span class="step-l">${esc(s.label)}</span></a></li>`;
         }).join('')}
@@ -50,7 +51,7 @@ export function renderLesson(el, id, stageId) {
 
   const body = el.querySelector('#stageBody');
   const disposers = [];
-  const renderers = { picture, play, name, check, deeper };
+  const renderers = { picture, play, name, code: renderCode, check, deeper };
   const r = renderers[STAGES[si].id](body, m, disposers);
   if (r) disposers.push(r);
 
@@ -152,7 +153,7 @@ function name(el, m) {
   }));
 }
 
-// ───────────────────────── 4. Check
+// ───────────────────────── 5. Check (4 is Code it, in src/code/codeStage.js)
 function check(el, m) {
   let i = m.check.findIndex((q, qi) => store.mod(m.id).quiz[qi] !== q.answer);
   if (i < 0) i = m.check.length; // all done → summary
@@ -200,7 +201,7 @@ function check(el, m) {
   draw();
 }
 
-// ───────────────────────── 5. Go deeper
+// ───────────────────────── 6. Go deeper
 function deeper(el, m) {
   const ids = m.sources.filter((id) => SOURCES[id]);
   const classic = ids.filter((id) => era(SOURCES[id]) === 'classic');

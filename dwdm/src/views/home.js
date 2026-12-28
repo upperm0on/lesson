@@ -36,7 +36,7 @@ export function renderHome(el) {
     </section>
 
     <section class="rhythm">
-      <h2 class="section-title">Every module has the same five beats</h2>
+      <h2 class="section-title">Every module has the same six beats</h2>
       <ol class="beats">
         ${CONFIG.stages.map((s, i) => `<li><span class="beat-n">${i + 1}</span><b>${esc(s.label)}</b><span>${esc(s.hint)}</span></li>`).join('')}
       </ol>
@@ -90,11 +90,11 @@ export function renderHome(el) {
     </section>
   </div>`;
 
-  countFor(COURSE.liveCount.query, year)
-    .then((n) => { el.querySelector('#liveCount').textContent = n.toLocaleString(); })
-    .catch(() => { el.querySelector('#liveCount').textContent = '—'; });
-
   let map = null, alive = true;
+  countFor(COURSE.liveCount.query, year)
+    .then((n) => { if (alive) el.querySelector('#liveCount').textContent = n.toLocaleString(); })
+    .catch(() => { if (alive) el.querySelector('#liveCount').textContent = '—'; });
+
   import('../labs/courseMap.js').then((mod) => { if (alive) map = mod.mount(el.querySelector('#heroMap'), { scores, current: resume.n - 1 }); })
     .catch((e) => { console.warn('course map unavailable', e); });
   return () => { alive = false; map?.dispose(); };

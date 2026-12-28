@@ -32,8 +32,8 @@ export const TOURS = {
       text: 'One column per unit, one stop per module. Filled stops are done. Click any stop to jump into that module.',
     },
     {
-      target: '.beats', title: 'Every module, five beats',
-      text: () => `${beats()}. First a story a 10-year-old would get, then a lab where you change things and watch what happens, then the real terms, three quick questions, and the sources.`,
+      target: '.beats', title: 'Every module, six beats',
+      text: () => `${beats()}. First a story a 10-year-old would get, then a lab where you change things and watch what happens, then the real terms, a program you run and change, three quick questions, and the sources.`,
     },
     {
       target: '.part-block', title: 'Or open any module',
@@ -63,7 +63,7 @@ export const TOURS = {
 
   lesson: [
     {
-      target: '.stepper', title: 'The five beats',
+      target: '.stepper', title: 'The six beats',
       text: 'You are on the highlighted beat. A tick appears when you finish one. Click any beat to jump to it.',
     },
     {
@@ -76,7 +76,7 @@ export const TOURS = {
     },
     {
       target: '.rail-mod.is-active', mobileTarget: '#menuBtn', title: 'Watch the ring fill',
-      text: 'This module’s ring: seeing every beat counts 40%, reaching the lab goal 30%, and answering the questions right 30%.',
+      text: 'This module’s ring: seeing every beat counts 30%, reaching the lab goal 20%, getting your program to work 25%, and answering the questions right 25%.',
     },
   ],
 
@@ -100,6 +100,21 @@ export const TOURS = {
     {
       target: '.seg', title: 'Plain or pro',
       text: 'Choose plain words, precise definitions, or both side by side. Your choice is remembered.',
+    },
+  ],
+
+  code: [
+    {
+      target: '.cell', title: 'A program in small cells',
+      text: 'Each cell does one job. Read what it does, press **Run**, and look at the output below it. Running a cell also runs the ones above it.',
+    },
+    {
+      target: '.cell-ed', title: 'Change the code',
+      text: 'Click into the code and edit it. If you break it, **Reset code** brings the original back. Ctrl + Enter runs the cell.',
+    },
+    {
+      target: '.cell.is-task', title: 'Your turn',
+      text: 'The last cell is yours to finish. **Run and check** tells you if your answer is right, and what to look at if it isn’t.',
     },
   ],
 

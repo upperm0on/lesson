@@ -19,11 +19,12 @@ export const CONFIG = {
 
   theme: 'light',            // the whole site renders with tokens.light
 
-  // The five-beat rhythm every module follows.
+  // The six-beat rhythm every module follows.
   stages: [
     { id: 'picture', label: 'Picture it', hint: 'The idea, in plain words' },
     { id: 'play',    label: 'Try it',     hint: 'Change something and watch what happens' },
     { id: 'name',    label: 'Name it',    hint: 'The grown-up words' },
+    { id: 'code',    label: 'Code it',    hint: 'Read it, run it, change it' },
     { id: 'check',   label: 'Check',      hint: 'Prove it to yourself' },
     { id: 'deeper',  label: 'Go deeper',  hint: 'Classic + live sources' },
   ],
@@ -58,6 +59,9 @@ export const CONFIG = {
     graphCites: 12,          // max citing works per expansion
   },
 
+  // Python in the browser (Pyodide), used by the Code it beat. Fetched on the first Run, then cached.
+  python: { url: 'https://cdn.jsdelivr.net/pyodide/v0.29.0/full/', sizeMB: 6 },
+
   classicBefore: 2010,       // sources older than this are tagged "Classic"
 
   tokens: {
@@ -65,6 +69,7 @@ export const CONFIG = {
       'font-display': "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
       'font-body': "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
       'font-mono': "'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif",
+      'font-code': "ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace",
       'step--2': '0.75rem',
       'step--1': '0.875rem',
       'step-0': '1rem',
@@ -108,6 +113,11 @@ export const CONFIG = {
       'silver': '#A3ACB8',
       'gold': '#E0AE2E',
       'lake': '#5FA8D3',
+      'code-bg': '#FBFAF6',
+      'code-kw': '#5B3FD6',
+      'code-str': '#11704C',
+      'code-num': '#A8461B',
+      'code-com': '#6F6B78',
     },
     dark: {
       'bg': '#0D0E12',
@@ -138,6 +148,11 @@ export const CONFIG = {
       'silver': '#B9C1CC',
       'gold': '#F0C14B',
       'lake': '#4D93BF',
+      'code-bg': '#12141A',
+      'code-kw': '#B3A1FF',
+      'code-str': '#6FD9A9',
+      'code-num': '#FFA37F',
+      'code-com': '#9693A1',
     },
   },
 };

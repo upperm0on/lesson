@@ -1,6 +1,6 @@
 # Quarry — Data Warehousing & Data Mining
 
-An interactive course: 13 modules in 5 units, each with five beats (**Picture it → Try it → Name it → Check → Go deeper**), plus a capstone that builds a warehouse & mining plan for a real organisation, one module at a time.
+An interactive course: 13 modules in 5 units, each with six beats (**Picture it → Try it → Name it → Code it → Check → Go deeper**), plus a capstone that builds a warehouse & mining plan for a real organisation, one module at a time.
 
 ## Run
 ```
@@ -49,3 +49,21 @@ Then open http://localhost:5174. No build step. Three.js (used only by the two 3
 The outline in `COURSE.outline` is a standard DWDM syllabus (Han/Pei/Tong, Tan et al., Kimball & Ross). When the official outline arrives, replace `CONFIG.parts` and `COURSE.outline` and check each line maps to a module.
 
 Progress and the project draft are saved in this browser's localStorage.
+
+## Code it: programs you run and change
+
+Every module has a small program in `src/data/code.js`, split into cells. Python and SQL (SQLite) run in the browser with [Pyodide](https://pyodide.org), fetched on the first Run (about 6 MB; the optional scikit-learn cells add about 25 MB). Each module ends with a task the page checks, and its cells download as one `.py` file.
+
+| File | Job |
+|---|---|
+| `src/data/code.js` | the programs, line notes and tasks |
+| `src/code/codeStage.js`, `editor.js` | the page: cells, editor, output |
+| `src/code/runner.js`, `worker.js`, `runtime.py` | runs the code in a worker, so Stop always works |
+| `src/code/export.js` | builds the `.py` download |
+
+After editing a program, run both checks:
+
+```bash
+python3 tools/check_code.py            # fast, desktop Python; add -v to see output
+node tools/check-code-browser.mjs http://127.0.0.1:5174 /tmp/code-check   # real Pyodide
+```
